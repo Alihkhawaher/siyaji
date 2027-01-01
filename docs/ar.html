@@ -7,9 +7,15 @@
 <meta name="description" content="يتيح «سياجي» لأي تطبيق على ويندوز، مثل Claude وCodex، أن يعمل على جهازك من دون أن يتصفح ملفاتك. مفتوح المصدر وفي مرحلة مبكرة.">
 <meta property="og:title" content="سياجي (Siyaji): سياج حول تطبيقات ويندوز">
 <meta property="og:description" content="دع التطبيقات تعمل على جهازك من دون أن تتصفح ملفاتك.">
+<meta property="og:url" content="https://alihkhawaher.github.io/siyaji/ar.html">
+<meta property="og:site_name" content="سياجي (Siyaji)">
 <meta property="og:image" content="https://alihkhawaher.github.io/siyaji/pictures/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="تطبيق ذكاء اصطناعي داخل سياج: المشروع مفتوح له، والمستندات والصور والمفاتيح والأقراص الأخرى مغلقة">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14191C">
 <link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/">
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/ar.html">
@@ -31,7 +37,7 @@
     <h1>تطبيقك يعمل.<br>وملفاتك تبقى لك.</h1>
     <p class="lead">كالسياج حول بيتك: لا يدخل أحد إلا إذا سمحت له. يضع برنامج «سياجي» سياجًا حول أي تطبيق على ويندوز. لا يفتح التطبيق إلا ما تسمح به. وكل ما عدا ذلك يُرفض ويُكتب في سجل على جهازك.</p>
     <p class="go"><a class="button" href="#film">شاهد كيف يعمل</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji">اقرأ الشيفرة</a></p>
-    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>مرحلة مبكرة</span> <span>ليس لأجهزة العمل اليومي بعد. <a href="https://github.com/Alihkhawaher/siyaji/blob/main/README.ar.md#للمختبرين">يستطيع المختبرون تجربته</a>.</span></p>
+    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>مرحلة مبكرة</span> <span>ليس لأجهزة العمل اليومي بعد. <a href="https://github.com/Alihkhawaher/siyaji/blob/main/README.ar.md#للمختبرين">يستطيع المختبرون تجربة النسخة <bdi>0.1.2</bdi></a>.</span></p>
   </section>
 
   <!-- the film: page.js draws every moment of it from its time; no video -->
@@ -61,7 +67,7 @@
   <section id="any">
     <h2>لأي تطبيق، وليس لتطبيقات الذكاء الاصطناعي فقط</h2>
     <p>أضف أي تطبيق على ويندوز: لعبة، أو محرّر صور، أو برنامجًا لا تعرفه بعد. لا شيء في المرشّح مصنوع خصيصًا لـ <bdi>Claude</bdi> أو <bdi>Codex</bdi>، فهما سبب إنشائه فقط.</p>
-    <p class="small">اختُبر حتى الآن مع <bdi>Claude</bdi>. قد تحتاج بعض التطبيقات إلى أن تفتح لها مجلدًا إضافيًا. وهو لا يناسب البرامج التي تعمل بصلاحيات المسؤول، لأنها تستطيع تغيير القواعد.</p>
+    <p class="small">اختُبر حتى الآن مع <bdi>Claude</bdi>، ومع <bdi>Codex</bdi> في وضع المراقبة. قد تحتاج بعض التطبيقات إلى أن تفتح لها مجلدًا إضافيًا. وهو لا يناسب البرامج التي تعمل بصلاحيات المسؤول، لأنها تستطيع تغيير القواعد.</p>
   </section>
 
   <section id="why" class="two">
@@ -82,7 +88,7 @@
     <ul class="cards">
       <li><h3>مرشّح الملفات</h3><p>كل شيء مغلق إلا ما تسمح به. ولكل مجلد: قراءة فقط، أو قراءة وكتابة.</p><span class="badge ok">يعمل في الاختبارات</span></li>
       <li><h3>مجلدات مغلقة دائمًا</h3><p>تبقى مغلقة حتى داخل مجلد سمحت به. للمفاتيح والمستندات الخاصة.</p><span class="badge ok">يعمل في الاختبارات</span></li>
-      <li><h3>وضع المراقبة</h3><p>لا يرفض شيئًا، ويكتب ما يطلبه التطبيق. ثم تختار أنت.</p><span class="badge ok">يعمل في الاختبارات</span></li>
+      <li><h3>وضع المراقبة</h3><p>يكتب ما يطلبه التطبيق، ولا يبقى مغلقًا إلا المجلدات المغلقة دائمًا. ثم تختار أنت.</p><span class="badge ok">يعمل في الاختبارات</span></li>
       <li><h3>السجل</h3><p>كل رفض: متى، وأي برنامج، وأي ملف. لا يغادر جهازك أبدًا.</p><span class="badge ok">يعمل في الاختبارات</span></li>
       <li><h3>مرشّح الشبكة</h3><p>قائمة عناوين مسموحة لكل تطبيق، مثل <bdi>OpenAI</bdi> فقط لتطبيق <bdi>Codex</bdi>. وتسري أيضًا على كل برنامج يشغّله التطبيق.</p><span class="badge ok">يعمل في الاختبارات</span></li>
       <li><h3>فحص وجهة العنوان</h3><p>يكشف العناوين التي تبدو تابعة للشركة المصنّعة لكنها تؤدي إلى شركة أخرى.</p><span class="badge soon">نسخة أولى، ضمن النسخة التجريبية</span></li>
@@ -98,7 +104,7 @@
   <section id="tests">
     <h2>ماذا أظهرت الاختبارات؟</h2>
     <p class="numbers"><span><b>28</b> طريقة للوصول إلى ملف سري أو لاستخدام مجلد</span><span><b>0</b> نتيجة خاطئة والمرشّح يعمل</span><span><b>28</b> تفتح من جديد بعد إزالته</span></p>
-    <p>ثُبّت ملف التثبيت المنشور في <bdi>Windows 11</bdi> جديد خطوة بخطوة، كما يقول دليل المختبرين. هذه الصور من هناك، مع ملفات مصطنعة.</p>
+    <p>ثُبّت ملف التثبيت المنشور في <bdi>Windows 11</bdi> جديد خطوة بخطوة، كما يقول دليل المختبرين. وتُظهر الصور هذه الخطوات مع النسخة <bdi>0.1.1</bdi> وملفات مصطنعة.</p>
     <div class="shots">
       <figure><a href="pictures/test-protecting.png"><img src="pictures/test-protecting.png" width="1010" height="740" alt="صفحة تطبيق الاختبار وعليها علامة الحماية" loading="lazy"></a><figcaption><b>1. أُضيف التطبيق.</b> يقول البرنامج إنه يحميه.</figcaption></figure>
       <figure><a href="pictures/test-denied.png"><img src="pictures/test-denied.png" width="800" height="586" alt="نافذة تطبيق الاختبار: الوصول مرفوض" loading="lazy"></a><figcaption><b>2. يريد قراءة الملف السري.</b> يجيب ويندوز: <bdi>Access is denied.</bdi></figcaption></figure>
@@ -107,13 +113,14 @@
     <div class="went">
       <div><h3>كيف كانت النتيجة</h3><ul class="plainlist">
         <li><b>كل الأجزاء معًا:</b> 29 فحصًا مع برنامج التشغيل الحقيقي، ولا خطأ.</li>
-        <li><b>قائمة الشبكة:</b> 30 فحصًا مع برنامج التشغيل الحقيقي، ولا خطأ. في النسخة <bdi>0.1.1</bdi> مرّ 19 من 40 اتصالًا أول لبرنامج يشغّله التطبيق. والآن لا يمر أي منها.</li>
+        <li><b>قائمة الشبكة:</b> 30 فحصًا مع برنامج التشغيل الحقيقي، ولا خطأ. في النسخة <bdi>0.1.1</bdi> مرّ 19 من 40 اتصالًا أول لبرنامج يشغّله التطبيق. وفي <bdi>0.1.2</bdi> لا يمر أي منها.</li>
         <li><b>دليل المختبرين:</b> 19 فحصًا، ومع <bdi>0.1.1</bdi> مرة يدويًا، ولا خطأ.</li>
         <li><b>التثبيت من دون وضع الاختبار:</b> 58 فحصًا، ولا خطأ.</li>
         <li>لم ينهَر ويندوز. وكشفت الاختبارات خمسة أخطاء، وقد أُصلحت كلها.</li>
       </ul></div>
       <div><h3>ما بقي للاختبار</h3><ul class="plainlist">
-        <li><bdi>Claude</bdi> و<bdi>Codex</bdi> بعد تسجيل الدخول وأثناء العمل على مشروع.</li>
+        <li><bdi>Claude</bdi> بعد تسجيل الدخول وأثناء العمل على مشروع. أما <bdi>Codex</bdi> فقد بدأ اختباره: <a href="#codex">النتائج الأولى</a>.</li>
+        <li><bdi>Codex</bdi> وكل ما عدا مجلداته مغلق.</li>
         <li><bdi>Windows 10</bdi> مع برنامج التشغيل، وأجهزة حقيقية.</li>
         <li>أسبوع من العمل العادي، والسرعة.</li>
         <li>لم يراجع برنامج التشغيل أي شخص من خارج المشروع.</li>
@@ -135,7 +142,23 @@
       <p><b>هذا ليس دليلًا على التجسس.</b> يبيّن السجل ما طلب التطبيق فتحه، ولا يبيّن أنه قرأ شيئًا أو أرسله. وقد فُتح التطبيق من دون كل ذلك.</p>
       <h3>بماذا اتصل</h3>
       <p>بعناوين <bdi>Anthropic</bdi> نفسها، وبـ <bdi>hCaptcha</bdi> (فحص للتأكد من أنك إنسان)، وبموقع واحد على شبكة <bdi>Cloudflare</bdi> لم نستطع معرفة اسمه. ومع قائمة فيها <code>claude.ai</code> و<code>api.anthropic.com</code> فقط رُفض <bdi>hCaptcha</bdi>، وفتح <bdi>Claude</bdi> نافذته رغم ذلك. ولم نجرّب تسجيل الدخول.</p>
-      <p class="small">1 يناير 2027، <bdi>Claude Desktop 20.10192.1</bdi>، جهاز افتراضي بنظام <bdi>Windows 11</bdi> وملفات مصطنعة، من دون تسجيل دخول. ويفتح <bdi>Codex</bdi> من <bdi>Microsoft Store</bdi> أيضًا في وضع المراقبة. أما فتحه وكل ما عدا ذلك مغلق فلم يُختبر بعد.</p>
+      <p class="small">1 يناير 2027، <bdi>Claude Desktop 20.10192.1</bdi>، جهاز افتراضي بنظام <bdi>Windows 11</bdi> وملفات مصطنعة، من دون تسجيل دخول.</p>
+    </div>
+    <div class="asked" id="codex">
+      <h3><bdi>Codex</bdi> بعد تسجيل الدخول: النتائج الأولى</h3>
+      <p><span class="badge look">الاختبار لم ينتهِ بعد</span></p>
+      <p>كان «سياجي» في وضع المراقبة: كتب كل شيء ولم يرفض شيئًا. والمشروع مصطنع. وكلمة «طلب» هنا تعني أن <bdi>Codex</bdi> حاول فتح الملف أو المجلد.</p>
+      <table>
+        <thead><tr><th>متى</th><th>ماذا طلب <bdi>Codex</bdi></th></tr></thead>
+        <tbody>
+          <tr><td>بعد تسجيل الدخول مباشرة، من تلقاء نفسه</td><td>ملفات إعدادات ومجلدات تخص أداتين أخريين للبرمجة بالذكاء الاصطناعي، هما <bdi>Claude Code</bdi> و<bdi>Cursor</bdi>. ومنها المجلد <code>.claude\projects</code> الذي يحفظ فيه <bdi>Claude Code</bdi> محادثاته. وكذلك ملفا تفضيلات لمتصفح <bdi>Edge</bdi>.</td></tr>
+          <tr><td>المشروع مفتوح، ولم تُرسل أي رسالة بعد</td><td>مجلد المشروع ومجلد <bdi>Git</bdi> فيه، وملفات إعدادات للإضافات والوكلاء. ولم يطلب الشيفرة، ولا ملف <code>.env</code> (المخصص لكلمات المرور)، ولا الملف الذي يستثنيه <bdi>Git</bdi>، ولا مشروعًا ثانيًا بجانبه.</td></tr>
+          <tr><td>تعديل صغير واحد: سعر جديد للورد</td><td><code>src/prices.js</code>. لم يفتح من ملفات الشيفرة غيره، ولم يغيّر غيره.</td></tr>
+          <tr><td>الدقائق الخمس التالية</td><td>لا شيء آخر في المشروع.</td></tr>
+        </tbody>
+      </table>
+      <p><b>هذا لا يثبت أن الملف موجود، ولا أنه قُرئ أو أُرسل إلى أي مكان.</b> وفي السجل أيضًا المستندات وسطح المكتب ومجلدات مشابهة، ومعظم ذلك من لحظة اختيار الشخص مجلد المشروع.</p>
+      <p class="small">1 يناير 2027، تطبيق <bdi>Codex</bdi> لسطح المكتب <bdi>26.1218.14179.0</bdi>، جهاز افتراضي بنظام <bdi>Windows 11</bdi>. والتالي هو <bdi>Claude</bdi> بعد تسجيل الدخول.</p>
     </div>
   </section>
 
@@ -152,7 +175,7 @@
       <li>لا يُخفي تفاصيل الجهاز ولا أسماء الحسابات ولا البرامج التي تعمل.</li>
       <li>لا يرى ما يرسله التطبيق إلى عنوان مسموح له.</li>
       <li>ما يقرؤه الوكيل لإنجاز مهمة يصل إلى الشركة المصنّعة. لا تضع أسرارًا في مشاريعه.</li>
-      <li>لا يحمّل ويندوز برنامج تشغيل إلا بتوقيع <bdi>Microsoft</bdi>، وهذا المشروع لا يملكه بعد.</li>
+      <li>لا يحمّل ويندوز برنامج تشغيل إلا بتوقيع <bdi>Microsoft</bdi>، وهذا المشروع لا يملكه بعد. وحتى ذلك الحين لا تحمي النسخة التجريبية الملفات إلا في وضع الاختبار في ويندوز.</li>
     </ul>
     <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji/blob/main/README.ar.md">اقرأ المزيد على GitHub</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji/issues">اسأل أو أبلغ عن مشكلة</a></p>
   </section>

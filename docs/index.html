@@ -7,8 +7,15 @@
 <meta name="description" content="Siyaji lets AI desktop apps such as Claude and Codex work on your PC without letting them look through your files. Open source, early development.">
 <meta property="og:title" content="Siyaji: a fence around AI desktop apps">
 <meta property="og:description" content="Let AI desktop apps work on your PC without letting them look through your files.">
+<meta property="og:url" content="https://alihkhawaher.github.io/siyaji/">
+<meta property="og:site_name" content="Siyaji">
 <meta property="og:image" content="https://alihkhawaher.github.io/siyaji/pictures/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An AI app inside a fence: the project is open to it, documents, photos, keys and other drives are closed">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14191C">
 <link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/">
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/ar.html">
@@ -30,7 +37,7 @@
     <h1>Your AI app works.<br>Your files stay yours.</h1>
     <p class="lead">Siyaji is Arabic for "my fence". Like the one around your house: nobody comes in unless you let them. It puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
     <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji">Read the code</a></p>
-    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try it</a>.</span></p>
+    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try version 0.1.2</a>.</span></p>
   </section>
 
   <!-- the film: page.js draws every moment of it from its time; no video -->
@@ -60,7 +67,7 @@
   <section id="any">
     <h2>For any app, not only AI apps</h2>
     <p>Add any Windows app: a game, a photo tool, a program you don't know yet. Nothing in the filter is made for Claude or Codex; they are only the reason it was made.</p>
-    <p class="small">Tested so far with Claude. Some apps may need one more folder opened. It is not for programs that run with administrator rights: those can change the rules.</p>
+    <p class="small">Tested so far with Claude, and in monitor mode with Codex. Some apps may need one more folder opened. It is not for programs that run with administrator rights: those can change the rules.</p>
   </section>
 
   <section id="why" class="two">
@@ -81,7 +88,7 @@
     <ul class="cards">
       <li><h3>File filter</h3><p>Everything is closed unless you allow it. Per folder: read only, or read and write.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Works in tests</span></li>
-      <li><h3>Monitor mode</h3><p>Refuses nothing and writes down what the app asks for. Then you choose.</p><span class="badge ok">Works in tests</span></li>
+      <li><h3>Monitor mode</h3><p>Writes down what the app asks for. Only "never" folders stay closed. Then you choose.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Log</h3><p>Every refusal: when, which program, which file. It never leaves your PC.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. It also counts for every program that the app starts.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">First version, in the beta</span></li>
@@ -97,7 +104,7 @@
   <section id="tests">
     <h2>What the tests showed</h2>
     <p class="numbers"><span><b data-count="28">28</b> ways to reach a secret file or use a folder</span><span><b>0</b> wrong results with the filter on</span><span><b>28</b> open again when it is removed</span></p>
-    <p>The released setup file was installed in a fresh Windows 11, step by step, as the guide for beta testers says. These pictures are from there, with made-up files.</p>
+    <p>The released setup file was installed in a fresh Windows 11, step by step, as the guide for beta testers says. The pictures show these steps with version 0.1.1 and made-up files.</p>
     <div class="shots">
       <figure><a href="pictures/test-protecting.png"><img src="pictures/test-protecting.png" width="1010" height="740" alt="Siyaji's page for the test app, with the sign Protecting" loading="lazy"></a><figcaption><b>1. The app is added.</b> Siyaji says "Protecting".</figcaption></figure>
       <figure><a href="pictures/test-denied.png"><img src="pictures/test-denied.png" width="800" height="586" alt="The test app's window: Access is denied" loading="lazy"></a><figcaption><b>2. It wants to read the secret file.</b> Windows answers "Access is denied."</figcaption></figure>
@@ -106,13 +113,14 @@
     <div class="went">
       <div><h3>How it went</h3><ul class="plainlist">
         <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong.</li>
-        <li><b>The network list:</b> 30 checks with the real driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. Now none does.</li>
+        <li><b>The network list:</b> 30 checks with the real driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. In 0.1.2 none does.</li>
         <li><b>The guide for beta testers:</b> 19 checks, and with 0.1.1 once by hand, 0 wrong.</li>
         <li><b>The setup without test mode:</b> 58 checks, 0 wrong.</li>
         <li>Windows did not crash. The tests found five faults, and all five are fixed.</li>
       </ul></div>
       <div><h3>Still to be tested</h3><ul class="plainlist">
-        <li>Claude and Codex signed in and at work on a project.</li>
+        <li>Claude signed in and at work on a project. With Codex this has begun: <a href="#codex">first results</a>.</li>
+        <li>Codex with everything else closed.</li>
         <li>Windows 10 with the driver, and real PCs.</li>
         <li>A week of normal work, and speed.</li>
         <li>No person outside the project has reviewed the driver.</li>
@@ -134,7 +142,23 @@
       <p><b>This is not proof of spying.</b> The log shows what an app asked to open, not that it read or sent anything. The app opened without all of it.</p>
       <h3>Where it connected</h3>
       <p>To Anthropic's own addresses, to hCaptcha (a check that you are a person) and to one site on Cloudflare's network that we could not name. With a list of only <code>claude.ai</code> and <code>api.anthropic.com</code>, hCaptcha was refused and Claude still opened its window. Signing in was not tried.</p>
-      <p class="small">1 January 2027, Claude Desktop 20.10192.1, a Windows 11 virtual machine with made-up files, not signed in. Codex from the Microsoft Store also opens in monitor mode. With everything else closed it is not tested yet.</p>
+      <p class="small">1 January 2027, Claude Desktop 20.10192.1, a Windows 11 virtual machine with made-up files, not signed in.</p>
+    </div>
+    <div class="asked" id="codex">
+      <h3>Codex with a person signed in: first results</h3>
+      <p><span class="badge look">Test not finished</span></p>
+      <p>Siyaji was in monitor mode: it wrote everything down and refused nothing. The project was made up. "Asked for" means that Codex tried to open it.</p>
+      <table>
+        <thead><tr><th>When</th><th>What Codex asked for</th></tr></thead>
+        <tbody>
+          <tr><td>Right after the sign-in, by itself</td><td>Setting files and folders of two other AI coding tools, Claude Code and Cursor. One of them is the folder <code>.claude\projects</code>, where Claude Code keeps its chats. Also two preference files of the Edge browser.</td></tr>
+          <tr><td>The project is open, no message sent yet</td><td>The project's folder, its Git folder, and setting files of plugins and agents. Not the code, not <code>.env</code> (for passwords), not the file that Git leaves out, and not a second project beside it.</td></tr>
+          <tr><td>One small change: a new price for roses</td><td><code>src/prices.js</code>. That was the only code file it opened, and the only one it changed.</td></tr>
+          <tr><td>The five minutes after that</td><td>Nothing more in the project.</td></tr>
+        </tbody>
+      </table>
+      <p><b>This doesn't prove that a file exists, was read, or was sent anywhere.</b> Documents, Desktop and similar folders are in the log too, mostly from the moment when the person chose the project folder.</p>
+      <p class="small">1 January 2027, Codex desktop 26.1218.14179.0, a Windows 11 virtual machine. Claude with a person signed in comes next.</p>
     </div>
   </section>
 
@@ -151,7 +175,7 @@
       <li>It does not hide hardware details, account names or running programs.</li>
       <li>It can't see what an app sends to an address it may use.</li>
       <li>What an agent reads for a task goes to the AI's maker. Keep secrets out of its projects.</li>
-      <li>Windows loads a driver only with Microsoft's signature, which this project doesn't have yet.</li>
+      <li>Windows loads a driver only with Microsoft's signature, which this project doesn't have yet. Until then, the beta protects files only in Windows' test mode.</li>
     </ul>
     <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji">See it on GitHub</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji/issues">Ask or report</a></p>
   </section>
