@@ -82,6 +82,31 @@ you hand them over, whatever its maker intends and whatever the next update does
 
 1 January 2027, in a Windows 11 virtual machine with made-up files. Nobody signed in to the apps.
 
+### In short
+
+| What was tested | How | Result |
+|---|---|---|
+| The filter alone | 28 tries to reach a closed file or use an open folder, each without rules, with rules, in monitor mode and after removal | 0 wrong |
+| All parts together | 29 checks with the real driver in a Windows 11 virtual machine | 0 wrong |
+| The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and once by hand with the mouse | 0 wrong |
+| The same setup file without test mode | 58 checks in Windows Sandbox (Windows 10) | 0 wrong |
+| The code | 106 automatic tests | all pass |
+
+Windows did not crash in any of these tests. The program that runs the virtual machine stopped once by itself, before the driver was installed.
+
+**What the tests found, and what is fixed now:** the uninstaller said that it was done while the driver was still running; the setup left no entry in the
+Start menu; and the window could give a new app a number that the service refuses.
+
+### In pictures
+
+From the virtual machine, with made-up files. The test app is a copy of Windows' own command program.
+
+| | |
+|---|---|
+| ![Siyaji's page for the test app, with the sign Protecting](docs/pictures/test-protecting.png) | **1. The app is added.** Siyaji says "Protecting". |
+| ![The test app's window: Access is denied](docs/pictures/test-denied.png) | **2. The app wants to read the secret file.** Windows answers "Access is denied." The same program, started from a folder that is not fenced in, could read the file. The odd first line comes from Windows' copied command program, and appears without Siyaji too. |
+| ![Siyaji's log with the refused folder](docs/pictures/test-log.png) | **3. The log shows it:** which app, which folder, when. |
+
 ### The filter itself
 
 A test program tries 28 things. Most are ways to reach a secret file: by another name, by its number, through a link, over the network,
@@ -98,7 +123,7 @@ There was no crash, with Windows' own driver checker switched on.
 
 ### All parts together
 
-Installed with the setup program, with made-up files and apps. 29 checks with the real driver in a virtual machine, 57 more in Windows Sandbox,
+Installed with the setup program, with made-up files and apps. 29 checks with the real driver in a virtual machine, 58 more in Windows Sandbox,
 none wrong:
 
 - A listed app can't open a closed file, and its refusal is in the log. The same app opens an allowed file.
@@ -127,10 +152,19 @@ none wrong:
 
 **This is not proof of spying.** The log shows what an app asked to open, not that it read or sent anything.
 
-### Not tested yet
+### Still to be tested
 
-The [test plan](#test-plan) says what comes next. Three AI models reviewed the driver, and the faults that were confirmed are fixed or listed
-under [Limits](#limits). No person has reviewed it.
+| What | Why it matters |
+|---|---|
+| Claude and Codex **signed in** and at work on a project | Only then do they do all they can do. Next in the [test plan](#test-plan) |
+| Codex with everything else closed | So far it was only opened in monitor mode |
+| **Windows 10** with the driver | The setup and the window are tested there, the driver is not |
+| Real PCs, other security programs, and "Memory integrity" switched on | So far only virtual machines |
+| A week of normal work, and speed | Short tests don't show slow leaks or a slower PC |
+| A program that an app starts, in its first moment on the network | In an earlier test 7 of 20 such connections got through. Known, not fixed |
+| A review by a person who knows Windows drivers | Three AI models reviewed the driver. The faults that were confirmed are fixed or listed under [Limits](#limits) |
+
+You can help with most of these: [for beta testers](#for-beta-testers).
 
 ## Test plan
 

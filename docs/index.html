@@ -97,6 +97,28 @@
   <section id="tests">
     <h2>What the tests showed</h2>
     <p class="numbers"><span><b data-count="28">28</b> ways to reach a secret file or use a folder</span><span><b>0</b> wrong results with the filter on</span><span><b>28</b> open again when it is removed</span></p>
+    <p>The released setup file was installed in a fresh Windows 11, step by step, as the guide for beta testers says. These pictures are from there, with made-up files.</p>
+    <div class="shots">
+      <figure><a href="pictures/test-protecting.png"><img src="pictures/test-protecting.png" width="1010" height="740" alt="Siyaji's page for the test app, with the sign Protecting" loading="lazy"></a><figcaption><b>1. The app is added.</b> Siyaji says "Protecting".</figcaption></figure>
+      <figure><a href="pictures/test-denied.png"><img src="pictures/test-denied.png" width="800" height="586" alt="The test app's window: Access is denied" loading="lazy"></a><figcaption><b>2. It wants to read the secret file.</b> Windows answers "Access is denied."</figcaption></figure>
+      <figure><a href="pictures/test-log.png"><img src="pictures/test-log.png" width="1010" height="740" alt="Siyaji's log with the refused folder" loading="lazy"></a><figcaption><b>3. The log shows it:</b> which app, which folder, when.</figcaption></figure>
+    </div>
+    <div class="went">
+      <div><h3>How it went</h3><ul class="plainlist">
+        <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong.</li>
+        <li><b>The guide for beta testers:</b> 19 checks, and once by hand, 0 wrong.</li>
+        <li><b>The setup without test mode:</b> 58 checks, 0 wrong.</li>
+        <li>Windows did not crash. The tests found three faults, and all three are fixed.</li>
+      </ul></div>
+      <div><h3>Still to be tested</h3><ul class="plainlist">
+        <li>Claude and Codex signed in and at work on a project.</li>
+        <li>Windows 10 with the driver, and real PCs.</li>
+        <li>A week of normal work, and speed.</li>
+        <li>A program that an app starts can still connect in its first moment. Known, not fixed yet.</li>
+        <li>No person outside the project has reviewed the driver.</li>
+      </ul></div>
+    </div>
+    <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Try it as a beta tester</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji#test-report-claude-and-codex">The whole test report</a></p>
     <div class="asked">
       <h3>What Claude asked for in its first 30 seconds, and did not get</h3>
       <table>
