@@ -1,0 +1,29 @@
+/* The report page: page.css is loaded before it. The three colours of the marks were checked for colour-blind eyes in both looks; refused marks differ in shape too. */
+:root{--app:#007E93;--agent:#7A3FC0;--no:#C4320A;--in:#fff}
+@media(prefers-color-scheme:dark){:root{--app:#1FAFC2;--agent:#A07FF0;--no:#E5603A;--in:#0B1A1C}}
+.report h1{font-size:clamp(34px,5vw,54px)}.report .first{padding-top:clamp(36px,6vw,64px);padding-bottom:12px}
+.report main>section{padding-top:36px;padding-bottom:36px}.report section:target{scroll-margin-top:60px}
+.report th[scope=rowgroup]{color:var(--text);font-weight:400;font-size:16px;width:30%}
+.legend{list-style:none;padding:0;margin:16px 0;display:flex;flex-wrap:wrap;gap:10px 26px;max-width:none}.legend li{display:flex;gap:9px;align-items:center}
+.key{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;background:var(--app)}.key.agent{border-radius:2px;background:var(--agent)}.key.us{background:var(--panel);border:1.5px solid var(--text)}
+.key.no{width:15px;height:15px;background:linear-gradient(135deg,transparent 43%,var(--no) 43% 57%,transparent 57%);border:2px solid var(--no)}.key.no.agent{border-radius:3px}
+.key.sum{width:auto;height:18px;padding:0 8px;border-radius:9px;color:var(--in);font:600 12px/18px "Segoe UI",system-ui,sans-serif}
+
+.timeline{position:relative;margin:18px 0 10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.timeline.failed{color:var(--soft)}
+.timeline .small{margin:10px 0 0;max-width:none}
+.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}.pair{display:flex;gap:6px;min-width:0}
+.timeline button,.timeline select{min-height:40px;min-width:40px;padding:0 12px;border:1px solid var(--cline);border-radius:4px;background:var(--panel);color:var(--text);font:600 15px/1 "Segoe UI",system-ui,Tahoma,sans-serif;cursor:pointer}
+.timeline button:hover,.timeline select:hover{background:var(--raised)}.pair.jump{flex:0 1 480px}.timeline select{font-weight:400;flex:1 1 0;min-width:0;text-overflow:ellipsis}
+.range{margin-inline-start:auto;color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.picture{position:relative;border-radius:6px}.picture canvas{display:block;width:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.tip{position:absolute;z-index:3;pointer-events:none;display:grid;gap:1px;max-width:min(340px,92%);padding:8px 11px;border-radius:6px;background:var(--text);color:var(--bg);font-size:14px;line-height:1.35;overflow-wrap:anywhere}.tip[hidden]{display:none}
+.time{font-variant-numeric:tabular-nums}
+.found{position:sticky;bottom:10px;z-index:4;margin-top:12px;padding:12px 16px;max-height:min(46vh,380px);overflow:auto;border:1px solid var(--cline);border-radius:8px;background:var(--bg);box-shadow:0 10px 34px -14px #0009}
+.found .head{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;max-width:none;margin:0 0 8px}.found p{margin:0 0 8px}.found .head span{color:var(--soft)}
+.found ul{list-style:none;margin:0 0 10px;padding:0}.found li{display:flex;flex-wrap:wrap;gap:0 14px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}.found li .time{color:var(--soft)}.found li .name{overflow-wrap:anywhere}.found li span{color:var(--soft)}
+.found em.no{font-style:normal;font-weight:600;color:var(--no)}.found .acts{display:flex;gap:8px;margin:0}
+.beside{margin:14px 0 6px;padding:16px 20px;border-radius:8px;background:var(--raised)}.beside ul{margin:8px 0 0}.beside li{max-width:84ch}.beside p{margin:10px 0 0;max-width:none}
+.whole{margin:12px 0 0}.whole summary{cursor:pointer;padding:10px 0;color:var(--accent);font-weight:600}.whole td{overflow-wrap:anywhere}@media(min-width:641px){.whole td:nth-last-child(2){width:19%}}
+.made-up{padding:12px 16px;border-radius:6px;background:var(--no);color:var(--in);font-weight:600;max-width:none}
+@media(max-width:640px){td[data-l]{padding-top:4px}td[data-l]::before{content:attr(data-l);display:block;font-size:14px;font-weight:600;color:var(--accent)}.timeline{margin-left:-8px;margin-right:-8px;padding:10px 8px}.pair.jump{flex:1 1 100%}.range{margin:0}.report th[scope=rowgroup]{display:block;width:auto;padding:0;border:0;font-weight:600}}
+@media print{.tools,.found,.timeline .small{display:none}}
