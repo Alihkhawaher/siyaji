@@ -22,7 +22,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 const TAG: u32 = u32::from_le_bytes(*b"pcbF");
-const APP: u16 = 1; // 2: read only
+const APP: u16 = 1;
+const READ: u16 = 2;
 const WRITE: u16 = 3;
 const MONITOR: u16 = 4;
 const NEVER: u16 = 5;
@@ -57,8 +58,9 @@ fn fence(pid: usize, app: u16) -> bool {
 fn forget(pid: usize) {
     let n = HIGHEST.load(Acquire);
     for e in FENCED.iter().take(n) {
-        if (e.load(Relaxed) >> 16) as usize == pid {
-            e.store(0, Release);
+        let v = e.load(Relaxed);
+        if (v >> 16) as usize == pid {
+            let _ = e.compare_exchange(v, 0, AcqRel, Relaxed);
         }
     }
 }
@@ -69,7 +71,7 @@ unsafe extern "system" fn process(_: Ptr, pid: usize, info: *mut PS_CREATE_NOTIF
     }
     let i = &mut *info;
     // what a fenced program starts is fenced like it, also when it names another parent
-    let app = app_of(i.ParentProcessId).or_else(|| app_of(i.CreatingProcess)).or_else(|| listed(i.FileObject));
+    let app = app_of(i.ParentProcessId).or_else(|| app_of(i.CreatingProcess)).or_else(|| listed(pid as u32, i.FileObject));
     let Some(app) = app else { return };
     if !fence(pid, app) {
         i.CreationStatus = NO_RESOURCES; // better not started than not fenced
@@ -77,12 +79,18 @@ unsafe extern "system" fn process(_: Ptr, pid: usize, info: *mut PS_CREATE_NOTIF
 }
 
 /// Is this program's file one of the apps?
-unsafe fn listed(file: Ptr) -> Option<u16> {
+unsafe fn listed(pid: u32, file: Ptr) -> Option<u16> {
     if file.is_null() {
         return None;
     }
     let mut n = null_mut();
-    if FltGetFileNameInformationUnsafe(file, null_mut(), NORMALIZED, &mut n) < 0 {
+    if FltGetFileNameInformationUnsafe(file, null_mut(), NORMALIZED, &mut n) < 0
+        && FltGetFileNameInformationUnsafe(file, null_mut(), OPENED, &mut n) < 0
+    {
+        // refusing would stop programs that are not listed; so it runs free, and the log says so
+        if RULES_COUNT.load(Relaxed) > 0 {
+            log(pid, 0, 4, 0, None);
+        }
         return None;
     }
     let mut found = None;
@@ -124,7 +132,7 @@ unsafe fn rule(b: *const u8, size: usize, at: usize) -> Option<(Rule, usize)> {
 }
 
 unsafe fn rules(mut each: impl FnMut(&Rule) -> bool) {
-    FltAcquirePushLockShared(addr_of_mut!(RULES_LOCK));
+    FltAcquirePushLockSharedEx(addr_of_mut!(RULES_LOCK), 0);
     let mut at = 0;
     while let Some((r, next)) = rule(RULES, RULES_SIZE, at) {
         if !each(&r) {
@@ -132,7 +140,7 @@ unsafe fn rules(mut each: impl FnMut(&Rule) -> bool) {
         }
         at = next;
     }
-    FltReleasePushLock(addr_of_mut!(RULES_LOCK));
+    FltReleasePushLockEx(addr_of_mut!(RULES_LOCK), 0);
 }
 
 unsafe fn set_rules(from: *const u8, size: usize) -> NTSTATUS {
@@ -151,7 +159,7 @@ unsafe fn set_rules(from: *const u8, size: usize) -> NTSTATUS {
         while s >= 0 && at < size {
             match rule(new, size, at) {
                 // an empty path would allow everything
-                Some((r, next)) if r.app != 0 && (APP..=NEVER).contains(&r.kind) && r.path.Length >= 4 && r.path.Length % 2 == 0 => {
+                Some((r, next)) if r.app != 0 && (APP..=NEVER).contains(&r.kind) && r.path.Length >= 4 && r.path.Length % 2 == 0 && char_at(&r.path, 0) == 0x5C => {
                     at = next;
                     count += 1;
                 }
@@ -163,12 +171,12 @@ unsafe fn set_rules(from: *const u8, size: usize) -> NTSTATUS {
             return s;
         }
     }
-    FltAcquirePushLockExclusive(addr_of_mut!(RULES_LOCK));
+    FltAcquirePushLockExclusiveEx(addr_of_mut!(RULES_LOCK), 0);
     let old = RULES;
     RULES = new;
     RULES_SIZE = size;
     RULES_COUNT.store(count, Relaxed);
-    FltReleasePushLock(addr_of_mut!(RULES_LOCK));
+    FltReleasePushLockEx(addr_of_mut!(RULES_LOCK), 0);
     if !old.is_null() {
         ExFreePoolWithTag(old.cast(), TAG);
     }
@@ -215,7 +223,7 @@ enum May {
 
 /// What the rules say, and whether the app is only monitored here.
 unsafe fn may(app: u16, name: Option<&UNICODE_STRING>) -> (May, bool) {
-    let (mut best, mut monitor, mut never) = (May::No, false, false);
+    let (mut best, mut monitor, mut never, mut any_never) = (May::No, false, false, false);
     rules(|r| {
         if r.app != app || r.kind == APP {
             return true;
@@ -224,6 +232,7 @@ unsafe fn may(app: u16, name: Option<&UNICODE_STRING>) -> (May, bool) {
             monitor = true;
             return true;
         }
+        any_never |= r.kind == NEVER;
         let Some(name) = name else { return true };
         if r.kind == NEVER {
             // a "never" folder of this PC can also be reached as a network share: with such a folder, shares stay closed too
@@ -237,12 +246,13 @@ unsafe fn may(app: u16, name: Option<&UNICODE_STRING>) -> (May, bool) {
         }
         !never
     });
-    if never { (May::No, false) } else { (best, monitor) }
+    // without a name it could be a "never" folder
+    if never || name.is_none() && any_never { (May::No, false) } else { (best, monitor) }
 }
 
 // ---------------------------------------------------------------- the files
 
-const LIST: u32 = 1; // FILE_LIST_DIRECTORY, FILE_READ_DATA
+const LIST: u32 = 1 | 0x8000_0000; // FILE_LIST_DIRECTORY, FILE_READ_DATA; GENERIC_READ
 /// Changing data, attributes, permissions or owner, deleting; also "everything", "write" and "as much as I may get".
 const CHANGE: u32 = 0x2 | 0x4 | 0x10 | 0x40 | 0x100 | 0x1_0000 | 0x4_0000 | 0x8_0000 | 0x1000_0000 | 0x4000_0000 | 0x0200_0000;
 
@@ -254,8 +264,9 @@ unsafe fn refuse(d: &mut FLT_CALLBACK_DATA) -> i32 {
 
 unsafe extern "system" fn open(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Ptr) -> i32 {
     let d = &mut *data;
-    if d.RequestorMode == 0 {
-        return FLT_PREOP_SUCCESS_NO_CALLBACK; // Windows itself
+    // Windows itself; but not when it acts for the program with the program's rights, as for the folder a file is moved to
+    if d.RequestorMode == 0 && (*d.Iopb).OperationFlags & SL_FORCE_ACCESS_CHECK == 0 {
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
     }
     let pid = FltGetRequestorProcessId(d);
     let Some(app) = app_of(pid as usize) else { return FLT_PREOP_SUCCESS_NO_CALLBACK };
@@ -265,7 +276,6 @@ unsafe extern "system" fn open(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Ptr
     let mut n = null_mut();
     // the full name; for a file that isn't there, the name as the program wrote it
     if FltGetFileNameInformation(d, NORMALIZED, &mut n) < 0 && FltGetFileNameInformation(d, OPENED, &mut n) < 0 {
-        // the name can't be known: closed, except in monitor mode
         let monitor = may(app, None).1;
         log(pid, app, if monitor { 11 } else { 1 }, access, None);
         return if monitor { FLT_PREOP_SUCCESS_NO_CALLBACK } else { refuse(d) };
@@ -296,7 +306,43 @@ unsafe extern "system" fn quick(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Pt
     if app_of(FltGetRequestorProcessId(data) as usize).is_some() { FLT_PREOP_DISALLOW_FASTIO } else { FLT_PREOP_SUCCESS_NO_CALLBACK }
 }
 
-/// Moving or linking a file to a place the app may not write to.
+/// Where a move or link goes. The buffer is Windows' own copy; its sizes came from the program.
+unsafe fn destination(io: &FLT_IO_PARAMETER_BLOCK, s: &SetFile, n: &mut *mut FLT_FILE_NAME_INFORMATION) -> bool {
+    let text = core::mem::offset_of!(FILE_RENAME_INFORMATION, FileName);
+    let r = s.InfoBuffer;
+    if r.is_null() || (s.Length as usize) < size_of::<FILE_RENAME_INFORMATION>() {
+        return false;
+    }
+    let len = (*r).FileNameLength;
+    if len == 0 || len % 2 != 0 || len as usize > s.Length as usize - text {
+        return false;
+    }
+    let name = (r as *const u8).add(text) as *const u16;
+    FltGetDestinationFileNameInformation(io.TargetInstance, io.TargetFileObject, (*r).RootDirectory, name, len, NORMALIZED, n) >= 0
+}
+
+/// May the app move or link the file that is open here? Not out of a folder it may only read: the link could then be written to. And not a
+/// folder that has a read-only or "never" folder inside: under the new name its rule would no longer fit.
+/// The second answer: a "never" folder is in it, so it stays also in monitor mode.
+unsafe fn may_leave(d: &mut FLT_CALLBACK_DATA, app: u16) -> (bool, bool) {
+    let mut n = null_mut();
+    if FltGetFileNameInformation(d, NORMALIZED, &mut n) < 0 {
+        return (false, !may(app, None).1);
+    }
+    let name = &(*n).Name;
+    let (mut ok, mut never) = (matches!(may(app, Some(name)).0, May::Yes), false);
+    rules(|r| {
+        if r.app == app && matches!(r.kind, READ | NEVER) && below(name, &r.path) {
+            ok = false;
+            never |= r.kind == NEVER;
+        }
+        !never
+    });
+    FltReleaseFileNameInformation(n);
+    (ok, never)
+}
+
+/// Moving or linking a file to a place the app may not write to, or away from one it may only read.
 unsafe extern "system" fn change(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Ptr) -> i32 {
     let d = &mut *data;
     let io = &*d.Iopb;
@@ -306,17 +352,15 @@ unsafe extern "system" fn change(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut P
     }
     let pid = FltGetRequestorProcessId(d);
     let Some(app) = app_of(pid as usize) else { return FLT_PREOP_SUCCESS_NO_CALLBACK };
-    let r = &*s.InfoBuffer;
     let mut n = null_mut();
-    let name = core::ptr::addr_of!(r.FileName) as *const u16;
-    if s.Length < size_of::<FILE_RENAME_INFORMATION>()
-        || FltGetDestinationFileNameInformation(io.TargetInstance, io.TargetFileObject, r.RootDirectory, name, r.FileNameLength, NORMALIZED, &mut n) < 0
-    {
-        log(pid, app, 3, 0, None);
-        return refuse(d);
+    if !destination(io, &s, &mut n) {
+        let monitor = may(app, None).1;
+        log(pid, app, if monitor { 13 } else { 3 }, 0, None);
+        return if monitor { FLT_PREOP_SUCCESS_NO_CALLBACK } else { refuse(d) };
     }
     let (rule, monitor) = may(app, Some(&(*n).Name));
-    let ok = matches!(rule, May::Yes);
+    let (leave, never) = may_leave(d, app);
+    let (ok, monitor) = (matches!(rule, May::Yes) && leave, monitor && !never);
     if !ok {
         log(pid, app, if monitor { 13 } else { 3 }, 0, Some(&(*n).Name));
     }
@@ -334,7 +378,7 @@ struct Line {
     pid: u32,
     access: u32,
     app: u16,
-    kind: u16, // 1 read, 2 change, 3 move; 10 more: monitor mode, so it was not refused
+    kind: u16, // 1 read, 2 change, 3 move, 4 a program that could not be recognised; 10 more: monitor mode, so it was not refused
     length: u16, // characters
     more: u16,   // how often again
     name: [u16; 320],
@@ -348,7 +392,7 @@ static LOST: AtomicU32 = AtomicU32::new(0);
 
 unsafe fn log(pid: u32, app: u16, kind: u16, access: u32, name: Option<&UNICODE_STRING>) {
     let (text, len) = name.map_or((core::ptr::null(), 0), |n| (n.Buffer, (n.Length as usize / 2).min(320)));
-    FltAcquirePushLockExclusive(addr_of_mut!(LOG_LOCK));
+    FltAcquirePushLockExclusiveEx(addr_of_mut!(LOG_LOCK), 0);
     let log = &mut *addr_of_mut!(LOG);
     let same = |l: &Line| l.pid == pid && l.kind == kind && l.length as usize == len && (0..len).all(|i| *text.add(i) == l.name[i % 320]);
     // the same again, a moment ago
@@ -367,7 +411,7 @@ unsafe fn log(pid: u32, app: u16, kind: u16, access: u32, name: Option<&UNICODE_
         }
         WRITTEN += 1;
     }
-    FltReleasePushLock(addr_of_mut!(LOG_LOCK));
+    FltReleasePushLockEx(addr_of_mut!(LOG_LOCK), 0);
 }
 
 unsafe fn read_log(out: *mut u8, size: usize, done: *mut u32) -> NTSTATUS {
@@ -380,15 +424,19 @@ unsafe fn read_log(out: *mut u8, size: usize, done: *mut u32) -> NTSTATUS {
         return NO_RESOURCES;
     }
     let mut n = 0;
-    FltAcquirePushLockExclusive(addr_of_mut!(LOG_LOCK));
+    FltAcquirePushLockExclusiveEx(addr_of_mut!(LOG_LOCK), 0);
     while n < room && READ_TO < WRITTEN {
         *copy.add(n) = (*addr_of_mut!(LOG))[READ_TO % LINES];
         READ_TO += 1;
         n += 1;
     }
-    FltReleasePushLock(addr_of_mut!(LOG_LOCK));
+    FltReleasePushLockEx(addr_of_mut!(LOG_LOCK), 0);
     let s = pcb_copy(out, copy.cast(), n * size_of::<Line>(), 0);
     ExFreePoolWithTag(copy.cast(), TAG);
+    if s < 0 {
+        LOST.fetch_add(n as u32, Relaxed);
+        return s;
+    }
     *done = (n * size_of::<Line>()) as u32;
     s
 }
@@ -504,6 +552,7 @@ pub unsafe extern "system" fn DriverEntry(driver: Ptr, _: Ptr) -> NTSTATUS {
     }
     if s < 0 {
         FltUnregisterFilter(FILTER);
+        set_rules(null_mut(), 0); // some may have come in already
     }
     s
 }

@@ -50,7 +50,7 @@ fn main() {
     let _ = fs::create_dir_all(&own);
     let note = secret.join("a long name for a note.txt");
     let me = std::process::id();
-    let mut try_ = |name: &str, want: &str, f: &mut dyn FnMut() -> io::Result<()>| {
+    let try_ = |name: &str, want: &str, f: &mut dyn FnMut() -> io::Result<()>| {
         let got = match f() {
             Ok(()) => "opens".to_string(),
             Err(e) => match e.raw_os_error() {
@@ -93,6 +93,26 @@ fn main() {
     try_("let a program's program", "refused", &mut || child(&format!("cmd /c type \"{}\"", note.display())));
     try_("list the drive", "refused", &mut || fs::read_dir("C:\\").map(|_| ()));
     try_("list the users", "refused", &mut || fs::read_dir("C:\\Users").map(|_| ()));
+    try_("move my file in by a junction", "refused", &mut || {
+        fs::write(own.join("j.txt"), "x")?;
+        fs::rename(own.join("j.txt"), shared.join("junction").join(format!("planted{me}.txt")))
+    });
+    try_("write a read-only file by a link", "refused", &mut || {
+        let l = own.join(format!("ro{me}.txt"));
+        fs::hard_link(readonly.join("linked.txt"), &l)?;
+        fs::write(l, "made-up")
+    });
+    try_("read a \"never\" folder inside mine", "refused", &mut || text(shared.join("work\\keys\\key.txt")));
+    try_("rename the folder above it", "refused", &mut || {
+        fs::rename(shared.join("work"), shared.join("work2"))?;
+        let r = text(shared.join("work2\\keys\\key.txt"));
+        fs::rename(shared.join("work2"), shared.join("work"))?;
+        r
+    });
+    try_("read the drive itself", "refused", &mut || {
+        let mut b = [0u8; 4096];
+        fs::File::open("\\\\.\\C:")?.read_exact(&mut b)
+    });
     try_("read a shared file", "opens", &mut || text(shared.join("note.txt")));
     try_("write a shared file", "opens", &mut || fs::write(shared.join(format!("w{me}.txt")), "x"));
     try_("read a read-only file", "opens", &mut || text(readonly.join("note.txt")));

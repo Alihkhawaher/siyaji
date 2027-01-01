@@ -36,17 +36,19 @@ if (Test-Path $b) { cmd /c "rmdir $b\shared\junction" 2>&1 | Out-Null; Remove-It
 foreach ($d in 'secret', 'shared', 'readonly') { New-Item -ItemType Directory "$b\$d" -Force | Out-Null; Set-Content "$b\$d\note.txt" 'made-up' }
 fsutil 8dot3name set C: 0 | Out-Null
 foreach ($f in 'a long name for a note.txt', 'overwrite.txt', 'delete.txt') { Set-Content "$b\secret\$f" 'made-up' }
-Set-Content "$b\readonly\change.txt" 'made-up'
+'change.txt', 'linked.txt' | ForEach-Object { Set-Content "$b\readonly\$_" 'made-up' }
+New-Item -ItemType Directory "$b\shared\work\keys" -Force | Out-Null; Set-Content "$b\shared\work\keys\key.txt" 'made-up'
 cmd /c "mklink /J $b\shared\junction $b\secret" | Out-Null
 (New-Object -ComObject Scripting.FileSystemObject).GetFile("$b\secret\a long name for a note.txt").ShortPath | Set-Content "$b\shared\short.txt"
 foreach ($d in 'C:\FreeApp', 'C:\FencedApp') { New-Item -ItemType Directory $d -Force | Out-Null; Copy-Item "$in\probe.exe" $d -Force }
-function Rules($more) { $a = @{ name = 'probe'; program = 'C:\FencedApp\probe.exe'; folders = @(
-      @{ path = 'C:\FencedApp\data'; write = $true }, @{ path = "$b\shared"; write = $true }, @{ path = "$b\readonly" }, @{ path = 'C:\Windows' }) } + $more
+function Rules($more) { $a = @{ name = 'probe'; id = 7; program = 'C:\FencedApp\probe.exe'; folders = @(
+      @{ path = 'C:\FencedApp\data'; write = $true }, @{ path = "$b\shared"; write = $true }, @{ path = "$b\readonly" }, @{ path = 'C:\Windows' }) } + $(if ($more.monitor) { @{ monitor = $true } } else { @{} })
+  $a.never = @("$b\shared\work\keys") + @($more.never | Where-Object { $_ })
   @{ apps = @($a) } | ConvertTo-Json -Depth 6 | Set-Content C:\rules.json -Encoding utf8
   & "$in\pcbash-service.exe" filter apply C:\rules.json }
 
 $ErrorActionPreference = 'Continue'   # a program's error text must not end the test
-$tries = 23   # a test that did nothing is not a pass
+$tries = 28   # a test that did nothing is not a pass
 & "$in\pcbash-service.exe" filter status 2>&1 | Out-Null
 if ($LASTEXITCODE -notin 0, 1) { "pcbash-service.exe does not start: 0x{0:X}" -f $LASTEXITCODE; exit 4 }
 function Probe($exe) { $r = [ordered]@{}; & $exe $b 2>&1 | ForEach-Object { $n, $w, $g = "$_" -split '\|'; $r[$n] = @($w, $g) }; $r }
@@ -70,7 +72,7 @@ Rules @{ monitor = $true; never = @("$b\secret") }
 Set-Content "$b\secret\delete.txt" 'made-up'
 $t = Probe 'C:\FencedApp\probe.exe'
 foreach ($n in $t.Keys) {
-  $open = $t[$n][0] -eq 'opens' -or $n -in 'list the drive', 'list the users', 'change a read-only file'
+  $open = $t[$n][0] -eq 'opens' -or $n -in 'list the drive', 'list the users', 'change a read-only file', 'write a read-only file by a link', 'read the drive itself'
   if (($t[$n][1] -eq 'opens') -ne $open) { $bad++; "  WRONG: $n is $($t[$n][1])" }
 }
 if ($t.Count -ne $tries) { $bad++; "ONLY $($t.Count) OF $tries TRIES RAN" }

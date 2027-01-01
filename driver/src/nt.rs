@@ -22,6 +22,7 @@ pub const FLT_PREOP_COMPLETE: i32 = 4;
 pub const NORMALIZED: u32 = 1 | 256; // FLT_FILE_NAME_NORMALIZED | FLT_FILE_NAME_QUERY_DEFAULT
 pub const OPENED: u32 = 2 | 256;
 pub const FLT_PORT_ALL_ACCESS: u32 = 2031617;
+pub const SL_FORCE_ACCESS_CHECK: u8 = 1;
 pub const FILE_OPEN_BY_FILE_ID: u32 = 8192;
 pub const FILE_DELETE_ON_CLOSE: u32 = 4096;
 pub const POOL_FLAG_PAGED: u64 = 256;
@@ -106,7 +107,8 @@ pub struct Create {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SetFile {
-    pub Length: usize,
+    pub Length: u32,
+    pub Gap: u32, // not set by Windows
     pub FileInformationClass: u32,
     pub ParentOfTarget: Ptr,
     pub Flags: usize,
@@ -171,9 +173,10 @@ extern "system" {
     pub fn FltCloseCommunicationPort(port: Ptr);
     pub fn FltCloseClientPort(filter: Ptr, port: *mut Ptr);
     pub fn FltInitializePushLock(lock: *mut usize);
-    pub fn FltAcquirePushLockShared(lock: *mut usize);
-    pub fn FltAcquirePushLockExclusive(lock: *mut usize);
-    pub fn FltReleasePushLock(lock: *mut usize);
+    // the headers turn the short names into these since Windows 8.1
+    pub fn FltAcquirePushLockSharedEx(lock: *mut usize, flags: u32);
+    pub fn FltAcquirePushLockExclusiveEx(lock: *mut usize, flags: u32);
+    pub fn FltReleasePushLockEx(lock: *mut usize, flags: u32);
     pub fn PsSetCreateProcessNotifyRoutineEx(routine: ProcessNotify, remove: u8) -> NTSTATUS;
     pub fn RtlPrefixUnicodeString(start: *const UNICODE_STRING, text: *const UNICODE_STRING, any_case: u8) -> u8;
     pub fn ExAllocatePool2(flags: u64, size: usize, tag: u32) -> Ptr;

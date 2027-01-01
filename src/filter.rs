@@ -4,7 +4,8 @@
 //!   { "apps": [ { "name": "Claude", "program": "C:\\...\\AnthropicClaude",
 //!                 "folders": [ { "path": "%APPDATA%\\Claude", "write": true }, { "path": "C:\\Windows" } ] } ] }
 //! `program` is the app's file, or a folder: every program in it. What the app starts is fenced in with it. Its own program folder can
-//! always be read. Everything that is not listed is closed. Two more entries of an app:
+//! always be read. Everything that is not listed is closed. More entries of an app:
+//!   "id": 7                 its number. A running app keeps its number, so don't give it to another app. Without it: its place in the list
 //!   "monitor": true        nothing is refused; the log shows what would have been, so the user can choose
 //!   "never": [ "C:\\..." ]   closed also in monitor mode, and inside an allowed folder; network shares are
 //!                            closed with it, because a folder of this PC can be reached as one
@@ -12,8 +13,10 @@
 use serde_json::Value;
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-use windows_sys::Win32::Storage::FileSystem::QueryDosDeviceW;
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Storage::FileSystem::{
+    CreateFileW, GetFinalPathNameByHandleW, QueryDosDeviceW, FILE_FLAG_BACKUP_SEMANTICS, OPEN_EXISTING, VOLUME_NAME_NT,
+};
 use windows_sys::Win32::Storage::InstallableFileSystems::{FilterConnectCommunicationPort, FilterSendMessage};
 use windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW;
 
@@ -35,6 +38,25 @@ fn expand(s: &str) -> String {
     String::from_utf16_lossy(&b[..n.clamp(1, b.len()) - 1])
 }
 
+/// A folder as the filter sees it. An existing one is followed to where it really is: Documents can be a link to another drive, and
+/// a "never" for the link alone would close nothing.
+pub fn real_path(path: &str) -> Res<String> {
+    let plain = kernel_path(path)?;
+    unsafe {
+        let h = CreateFileW(wide(&expand(path)).as_ptr(), 0, 7, null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, null_mut());
+        if h == INVALID_HANDLE_VALUE {
+            return Ok(plain);
+        }
+        let mut b = vec![0u16; 32768];
+        let n = GetFinalPathNameByHandleW(h, b.as_mut_ptr(), b.len() as u32, VOLUME_NAME_NT) as usize;
+        CloseHandle(h);
+        if n == 0 || n >= b.len() {
+            return Ok(plain);
+        }
+        Ok(String::from_utf16_lossy(&b[..n]).trim_end_matches('\\').to_string())
+    }
+}
+
 /// C:\x as the kernel names it: \Device\HarddiskVolume3\x
 pub fn kernel_path(path: &str) -> Res<String> {
     let p = expand(path).replace('/', "\\");
@@ -47,6 +69,9 @@ pub fn kernel_path(path: &str) -> Res<String> {
         return Err(format!("{path}: there is no drive {drive}"));
     }
     let dev = String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(0)]);
+    if !dev.starts_with("\\Device\\") {
+        return Err(format!("{path}: {drive} is another folder's name (subst); give the real folder"));
+    }
     Ok(format!("{dev}{}", rest.trim_end_matches('\\')))
 }
 
@@ -55,14 +80,23 @@ pub fn rules(json: &str) -> Res<Vec<u8>> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("the rules can't be read: {e}"))?;
     let mut out = vec![];
     let mut add = |app: u16, kind: u16, path: &str| -> Res<()> {
-        let t: Vec<u16> = kernel_path(path)?.encode_utf16().collect();
+        let t: Vec<u16> = real_path(path)?.encode_utf16().collect();
         for x in [app, kind, (t.len() * 2) as u16, 0].iter().chain(&t) {
             out.extend(x.to_le_bytes());
         }
         Ok(())
     };
+    let mut used = vec![];
     for (i, a) in v["apps"].as_array().ok_or("the rules have no \"apps\"")?.iter().enumerate() {
-        let app = i as u16 + 1;
+        let app = match a.get("id") {
+            None => i as u64 + 1,
+            Some(n) => n.as_u64().unwrap_or(0),
+        };
+        if !(1..=0xFFFF).contains(&app) || used.contains(&app) {
+            return Err(format!("app {}: its \"id\" must be a number of its own, 1 to 65535", i + 1));
+        }
+        used.push(app);
+        let app = app as u16;
         let program = a["program"].as_str().ok_or(format!("app {app} has no \"program\""))?;
         add(app, APP, program)?;
         let own = if program.to_lowercase().ends_with(".exe") { program.rsplit_once('\\').map_or(program, |x| x.0) } else { program };
@@ -103,7 +137,8 @@ impl Line {
         match self.kind % 10 {
             1 => "read",
             2 => "change",
-            _ => "move",
+            3 => "move",
+            _ => "not-recognised",
         }
     }
     /// Monitor mode: written down, not refused.
@@ -177,7 +212,7 @@ mod tests {
 
     #[test]
     fn rules_become_what_the_filter_reads() {
-        let r = rules(r#"{"apps":[{"program":"C:\\App\\a.exe","folders":[{"path":"C:\\Data\\","write":true}],"monitor":true,"never":["C:\\Keys"]}]}"#).unwrap();
+        let r = rules(r#"{"apps":[{"program":"C:\\No-such-app\\a.exe","folders":[{"path":"C:\\No-such-data\\","write":true}],"monitor":true,"never":["C:\\No-such-keys"]}]}"#).unwrap();
         let w: Vec<u16> = r.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         let (mut at, mut got) = (0, vec![]);
         while at < w.len() {
@@ -187,14 +222,37 @@ mod tests {
         }
         let kinds: Vec<_> = got.iter().map(|g| (g.0, g.1)).collect();
         assert_eq!(kinds, [(1, APP), (1, READ), (1, WRITE), (1, MONITOR), (1, NEVER)]);
-        assert!(got[0].2.starts_with("\\Device\\") && got[0].2.ends_with("\\App\\a.exe"));
-        assert!(got[1].2.ends_with("\\App") && got[2].2.ends_with("\\Data"));
+        assert!(got[0].2.starts_with("\\Device\\") && got[0].2.ends_with("\\No-such-app\\a.exe"));
+        assert!(got[1].2.ends_with("\\No-such-app") && got[2].2.ends_with("\\No-such-data"));
     }
 
     #[test]
     fn a_path_that_is_not_full_is_refused() {
         for p in ["", "x", "folder\\x", "C:x", "\\\\server\\x", "C:\\a\\..\\b", "%NOT_THERE%\\x"] {
             assert!(kernel_path(p).is_err(), "{p}");
+        }
+    }
+
+    #[test]
+    fn a_link_is_followed_to_the_real_folder() {
+        let d = std::env::temp_dir().join(format!("pcbash-link-{}", std::process::id()));
+        let (real, link) = (d.join("real folder"), d.join("link"));
+        std::fs::create_dir_all(&real).unwrap();
+        let ok = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&link).arg(&real).output().unwrap().status.success();
+        assert!(ok, "no junction");
+        let (a, b) = (real_path(link.to_str().unwrap()).unwrap(), real_path(real.to_str().unwrap()).unwrap());
+        std::fs::remove_dir(&link).unwrap();
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(a, b);
+        assert!(a.ends_with("\\real folder"), "{a}");
+    }
+
+    #[test]
+    fn an_app_keeps_its_number() {
+        let r = rules(r#"{"apps":[{"id":7,"program":"C:\\App\\a.exe"}]}"#).unwrap();
+        assert_eq!(r[..2], [7, 0]);
+        for bad in [r#"{"apps":[{"id":2,"program":"C:\\a"},{"id":2,"program":"C:\\b"}]}"#, r#"{"apps":[{"id":0,"program":"C:\\a"}]}"#] {
+            assert!(rules(bad).is_err());
         }
     }
 

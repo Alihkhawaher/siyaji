@@ -96,7 +96,11 @@ Experts disagree on the word "spyware", and this project doesn't need to settle 
 
 ## Limits
 
-- It protects against an app reading your files by itself. A hostile program could still ask another program to read a file for it.
+- It protects against an app opening your files by itself. A hostile program could still ask another program to read a file for it, or put its
+  own code into another program of yours.
+- An app that already runs when the rules arrive is not fenced in until it is started again.
+- A file that another program has opened and handed over stays open to the app.
+- A hard link that someone else made inside an allowed folder opens the file it stands for.
 - `pcbash` does not check who calls it. The app itself, or any other program of yours, could use it too. The filter stops an app that
   looks at files directly; it does not stop one that is written to go through `pcbash`.
 - Whatever an agent reads for a task goes to the AI's maker. Keep secrets out of what you let it read.
@@ -130,13 +134,14 @@ You need Rust (stable, MSVC), Visual Studio 2022 with the C++ tools and the Wind
 
 ## Testing
 
-Only in a virtual machine with a snapshot: `tests\vm\filter.ps1`. A probe program tries 23 things, most of them ways to reach a made-up
+Only in a virtual machine with a snapshot: `tests\vm\filter.ps1`. A probe program tries 28 things, most of them ways to reach a made-up
 secret file: directly, by volume name, short name or file number, through a junction, a network share, a hard link or another program. It
 runs once without the filter's rules and once with them.
 
-1 January 2027, Windows 11, with Windows' Driver Verifier on: without the rules all 23 open; with them every secret is refused and every
-allowed folder opens; after unloading, all 23 open again. Not tested yet: the Claude and Codex apps themselves, Windows 10, long
-use, and speed. Nobody independent has reviewed the driver yet.
+1 January 2027, Windows 11, with Windows' Driver Verifier on: without the rules all 28 open; with them every secret is refused and every
+allowed folder opens; after unloading, all 28 open again. Claude Desktop 20.10192.1 opens its window with everything closed except its
+own folders, Windows and Program Files; nobody signed in. Three AI models reviewed the driver, and what they found and was confirmed is
+fixed. No person has reviewed it. Not tested yet: using Claude after signing in, the Codex app, Windows 10, long use, and speed.
 
 ## Sources
 

@@ -20,7 +20,7 @@ fn the_same_as_microsofts_headers() {
     at!(FLT_REGISTRATION: Version, Flags, ContextRegistration, OperationRegistration, FilterUnloadCallback, InstanceSetupCallback);
     at!(FLT_OPERATION_REGISTRATION: Flags, PreOperation, PostOperation);
     at!(FLT_CALLBACK_DATA: Flags, Iopb, RequestorMode);
-    at!(FLT_IO_PARAMETER_BLOCK: MajorFunction, Parameters, TargetFileObject, TargetInstance);
+    at!(FLT_IO_PARAMETER_BLOCK: MajorFunction, OperationFlags, Parameters, TargetFileObject, TargetInstance);
     at!(IO_SECURITY_CONTEXT: DesiredAccess);
     at!(FLT_FILE_NAME_INFORMATION: Name, Volume);
     at!(PS_CREATE_NOTIFY_INFO: ParentProcessId, FileObject, CreationStatus);
@@ -28,7 +28,7 @@ fn the_same_as_microsofts_headers() {
     at!(OBJECT_ATTRIBUTES: ObjectName, Attributes, SecurityDescriptor);
     value!(FLT_REGISTRATION_VERSION, IRP_MJ_CREATE, IRP_MJ_NETWORK_QUERY_OPEN, IRP_MJ_OPERATION_END, IRP_MJ_SET_INFORMATION);
     value!(FLT_PREOP_SUCCESS_NO_CALLBACK, FLT_PREOP_COMPLETE, FLT_PREOP_DISALLOW_FASTIO, FLT_PORT_ALL_ACCESS);
-    value!(FILE_OPEN_BY_FILE_ID, FILE_DELETE_ON_CLOSE, POOL_FLAG_PAGED, OBJ_KERNEL_HANDLE, OBJ_CASE_INSENSITIVE);
+    value!(SL_FORCE_ACCESS_CHECK, FILE_OPEN_BY_FILE_ID, FILE_DELETE_ON_CLOSE, POOL_FLAG_PAGED, OBJ_KERNEL_HANDLE, OBJ_CASE_INSENSITIVE);
     let p = offset_of!(FLT_IO_PARAMETER_BLOCK, Parameters);
     is("FLT_CALLBACK_DATA.IoStatus", offset_of!(FLT_CALLBACK_DATA, Status) as i64);
     is("PS_CREATE_NOTIFY_INFO.CreatingThreadId", offset_of!(PS_CREATE_NOTIFY_INFO, CreatingProcess) as i64);
