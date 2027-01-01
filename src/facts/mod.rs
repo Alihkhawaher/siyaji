@@ -260,6 +260,9 @@ mod tests {
             ("X", "file", "C:\\Users\\a\\.aws\\credentials", Some("keys")),
             ("X", "file", "C:\\Users\\a\\Projects\\shop\\.aws", None),
             ("X", "reg-read", "HKLM\\SOFTWARE\\Microsoft\\Windows Defender > PassiveMode", None),
+            // Windows' virus check asks for these in every PowerShell. Refused, it lets everything through (tests/vm/virus_check.ps1)
+            ("X", "reg-open", "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Real-Time Protection", None),
+            ("X", "reg-read", "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Real-Time Protection > DisableRealtimeMonitoring", None),
             ("X", "reg-read", "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Features > TamperProtection", Some("antivirus")),
             ("X", "file", "C:\\Users\\a\\Documents", None),
             ("X", "file", "C:\\Users\\a\\Documents\\", None),
