@@ -255,7 +255,8 @@ Each app was allowed its maker's addresses only, 2 January 2027. Both were signe
 | Refused, among others | Datadog, each time Claude Code started | Google, Cloudflare's and Sentry's error reports |
 | The agent runs `curl` for a site that isn't on the list | Siyaji refused it. Outside the fence, the same command got its answer | It got nothing, but Siyaji's log has no refusal. Probably Codex's own sandbox stopped it |
 
-**Write each name in full.** With `*.chatgpt.com`, 171 connections to OpenAI's own addresses were refused; with the full names, none. A star works only for names
+**Write each name in full.** With `*.chatgpt.com`, 171 connections to OpenAI's own addresses were refused; with the full names, none of
+those we know as OpenAI's. Four other addresses were refused 51 times each, and we don't know whose they are. A star works only for names
 that Windows itself looks up, and ChatGPT looks them up by itself. The window of 0.1.3 doesn't say so yet.
 
 ### Still to be tested
