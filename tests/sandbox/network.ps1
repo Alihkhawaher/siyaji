@@ -32,6 +32,9 @@ function Serve {
 function Skip($what) { "skip   ${what}: Windows here keeps no list of DNS answers" }
 $open = '(?s)^(?!.*(refused|error|not found)).*open'
 
+# a name server at home can block the tracker's name; then there is nothing that the filter could refuse, and the checks with it are left out
+$there = (& $free try 0 $fake) -match 'open$'
+if (-not $there) { "skip   all checks with ${fake}: it has no address here"; $fake = @() }
 '--- without the filter'
 Expect 'app, all three' (& $app try 0 $good $bad $fake) $open
 Expect 'child, all three' (& $app run $child try 0 $good $bad $fake) $open
@@ -44,7 +47,7 @@ Rules '{"mode":"allow-list","allow":["example.com","s-cdn.anthropic.com"]}'
 Serve
 Expect 'app, listed name' (& $app try 0 $good) $open
 Expect 'app, other name' (& $app try 0 $bad) 'refused$'
-Expect 'app, listed name that leads to a tracker' (& $app try 0 $fake) 'refused$'
+if ($there) { Expect 'app, listed name that leads to a tracker' (& $app try 0 $fake) 'refused$' }
 Expect 'app, UDP elsewhere' (& $app udp 8.8.4.4:53) '(refused|no answer)$'
 Expect 'not listed, UDP elsewhere' (& $free udp 8.8.4.4:53) $open
 Expect 'not listed, all three' (& $free try 0 $good $bad $fake) $open
@@ -55,7 +58,7 @@ Expect 'app asks a name server itself (nslookup)' (& $app run nslookup.exe examp
 Expect 'an app''s connection from before the filter' (Get-Content $([void]$hold.WaitForExit(15000); 'C:\t\hold-app.txt')) 'ended'
 Expect 'the same of a program that is not listed' (Get-Content $([void]$holdFree.WaitForExit(15000); 'C:\t\hold-free.txt')) 'open to the end'
 Start-Sleep -Milliseconds 500
-Expect 'the log has the name and where it leads' (Get-Content $log | Select-String '"host":"s-cdn') '"leads-to":"b-0\.hexagon-cdn\.com"'
+if ($there) { Expect 'the log has the name and where it leads' (Get-Content $log | Select-String '"host":"s-cdn') '"leads-to":"b-0\.hexagon-cdn\.com"' }
 if (-not $list) { Skip 'the log has the name of one that is not listed' } else { Expect 'the log has the name of one that is not listed' (Get-Content $log | Select-String '"host":"www\.microsoft\.com"') '"refused":true' }
 $early = 1..5 | ForEach-Object { & $app run $child try 0 $bad }
 "info   child that connects at once, 5 times: $(@($early -match 'refused').Count) refused, $(@($early -match 'open').Count) got through"
@@ -73,7 +76,7 @@ Expect 'child again, the user''s copy has ended' (& $app run $child try 500 $bad
 Rules '{"mode":"monitor","allow":["example.com"]}'
 Expect 'app, all three' (& $app try 0 $good $bad $fake) $open
 Start-Sleep -Milliseconds 2500
-Expect 'and written down, without the listed name' (Get-Content $log | Select-String '"refused":false') '(?s)^(?!.*(example|"0\.0\.0\.0")).*"leads-to":"b-0\.hexagon-cdn\.com"[^|]*"refused":false[^|]*"times":1,'
+if (-not $there) { Expect 'and written down, without the listed name' (Get-Content $log | Select-String '"refused":false') '(?s)^(?!.*example).*"port":443,"refused":false' } else { Expect 'and written down, without the listed name' (Get-Content $log | Select-String '"refused":false') '(?s)^(?!.*(example|"0\.0\.0\.0")).*"leads-to":"b-0\.hexagon-cdn\.com"[^|]*"refused":false[^|]*"times":1,' }
 
 '--- allow list: *.microsoft.com'
 Rules '{"mode":"allow-list","allow":["*.microsoft.com"]}'

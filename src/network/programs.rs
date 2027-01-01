@@ -102,6 +102,7 @@ struct Known {
     file: String,
     /// Empty: it could not be read.
     path: String,
+    seen: Instant,
     /// The app it was given to by `tell`.
     told: Option<u32>,
     /// The driver holds it, and judges its connections by itself.
@@ -123,12 +124,18 @@ impl Family {
         let mut changed = false;
         for e in now {
             // the same number with the same parent and file: the same program. Windows doesn't give a number out again within moments
-            if self.0.get(&e.pid).is_some_and(|k| k.gone.is_none() && k.parent == e.parent && k.file == e.file) {
+            if let Some(k) = self.0.get_mut(&e.pid).filter(|k| k.gone.is_none() && k.parent == e.parent && k.file == e.file) {
+                // in its first moment a program's file can't be read yet; some never let it be read
+                if k.path.is_empty() && k.seen.elapsed() < REMEMBER {
+                    if let Some((born, path)) = about(e.pid) {
+                        (k.born, k.path, changed) = (born, path, true);
+                    }
+                }
                 continue;
             }
             let (born, path) = about(e.pid).unwrap_or_default();
             let told = self.0.get(&e.pid).filter(|k| k.born == born && k.gone.is_none()).and_then(|k| k.told);
-            self.0.insert(e.pid, Known { parent: e.parent, born, file: e.file.clone(), path, told, held: false, app: None, gone: None });
+            self.0.insert(e.pid, Known { parent: e.parent, born, file: e.file.clone(), path, seen: Instant::now(), told, held: false, app: None, gone: None });
             changed = true;
         }
         let alive: HashSet<u32> = now.iter().map(|e| e.pid).collect();
@@ -162,7 +169,7 @@ impl Family {
     /// Somebody knows better (the service started it, or the driver said so).
     pub fn tell(&mut self, pid: u32, app: u32, born: u64, path: String) {
         let file = path.rsplit('\\').next().unwrap_or("").to_string();
-        self.0.insert(pid, Known { parent: 0, born, file, path, told: Some(app), held: false, app: Some(app), gone: None });
+        self.0.insert(pid, Known { parent: 0, born, file, path, seen: Instant::now(), told: Some(app), held: false, app: Some(app), gone: None });
     }
 
     /// Asks the driver which of the apps' programs it holds. It lacks those that ran before their app was added, and what those start.
@@ -263,6 +270,16 @@ mod tests {
         let now = [(10, 1, "a.exe"), (20, 10, "git.exe"), (50, 1, "git.exe")].map(|x| Entry { pid: x.0, parent: x.1, file: x.2.into() });
         hidden.update(&now, &apps(), |p| [(10, (100, r"c:\app\a.exe".into())), (20, (110, r"c:\git\git.exe".into()))].into_iter().find(|x| x.0 == p).map(|x| x.1));
         assert!(hidden.paths().1.contains(r"c:\git\git.exe"), "one whose file can't be read counts by its name");
+    }
+
+    #[test]
+    fn a_file_that_could_not_be_read_is_asked_for_again() {
+        let mut f = Family::default();
+        let now = [(10, 1, "a.exe"), (20, 10, "git.exe")].map(|x| Entry { pid: x.0, parent: x.1, file: x.2.into() });
+        f.update(&now, &apps(), |p| (p == 10).then(|| (100, r"c:\app\a.exe".into())));
+        assert!(!f.paths().0.contains_key(r"c:\git\git.exe"));
+        f.update(&now, &apps(), |p| (p == 20).then(|| (110, r"c:\git\git.exe".into())));
+        assert!(f.paths().0.contains_key(r"c:\git\git.exe") && f.paths().1.is_empty());
     }
 
     #[test]

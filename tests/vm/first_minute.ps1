@@ -1,8 +1,8 @@
 # What Claude or Codex asks for in its first 30 seconds, nobody signed in. ONLY in the test VM, as its administrator, in test mode, after install_apps.ps1,
 # with the setup in C:\sandbox\in. Files: only the app's own folders, temporary files and Windows are open. Connections: written down, not refused; with
 # -Allow only these names are open. The app's windows are not read, only whether there is one.
-# usage: first_minute.ps1 -Setup pcbash-setup.exe -App Claude|Codex [-Allow name,name]
-param([Parameter(Mandatory)][string]$Setup, [ValidateSet('Claude', 'Codex')][string]$App = 'Claude', [string]$Allow = '', [int]$Seconds = 30)
+# usage: first_minute.ps1 -Setup pcbash-setup.exe -App Claude|Codex [-Allow name,name] [-Zip claude-app.zip]   Zip: this version's program files
+param([Parameter(Mandatory)][string]$Setup, [ValidateSet('Claude', 'Codex')][string]$App = 'Claude', [string]$Allow = '', [string]$Zip = '', [int]$Seconds = 30)
 if ((Get-CimInstance Win32_ComputerSystem).Manufacturer -notmatch 'QEMU') { 'Only in the test VM.'; exit 2 }
 function Ask($q) { $c = New-Object IO.Pipes.NamedPipeClientStream('.', 'pcbash', [IO.Pipes.PipeDirection]::InOut); $c.Connect(5000)
   $w = New-Object IO.StreamWriter($c, (New-Object Text.UTF8Encoding $false)); $w.Write(($q | ConvertTo-Json -Depth 8 -Compress) + "`n"); $w.Flush(); $r = (New-Object IO.StreamReader($c)).ReadLine(); $c.Dispose(); $r | ConvertFrom-Json }
@@ -11,6 +11,7 @@ if ($App -eq 'Claude') { $names = 'claude'; $program = "$env:LOCALAPPDATA\Anthro
   $start = { Start-Process "$program\claude.exe" -WorkingDirectory C:\Windows } }
 else { $p = Get-AppxPackage | Where-Object Name -match '^OpenAI\.Codex' | Select-Object -First 1; $names = 'Codex', 'ChatGPT'; $program = $p.InstallLocation; $version = $p.Version; $folders = "%LOCALAPPDATA%\Packages\$($p.PackageFamilyName)", '%APPDATA%\Codex', '%LOCALAPPDATA%\Codex', '%USERPROFILE%\.codex', '%TEMP%'
   $id = (Get-StartApps | Where-Object AppID -match '^OpenAI\.Codex' | Select-Object -First 1).AppID; $start = { Start-Process explorer.exe "shell:AppsFolder\$id" } }
+if ($Zip) { $program = 'C:\AppFromZip'; if (-not (Test-Path "$program\claude.exe")) { Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory("C:\sandbox\in\$Zip", $program) }; $version = (Get-Item "$program\claude.exe").VersionInfo.ProductVersion }
 if (-not $program -or -not (Test-Path $program)) { "$App is not installed"; exit 3 }
 Get-Process $names -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
 $net = if ($Allow) { @{ mode = 'allow-list'; allow = @($Allow -split ',') } } else { @{ mode = 'monitor' } }

@@ -10,8 +10,9 @@ function Check($what, $ok, $seen) { $script:tries++; if (-not $ok) { $script:bad
 function Ask($q) { $c = New-Object IO.Pipes.NamedPipeClientStream('.', 'pcbash', [IO.Pipes.PipeDirection]::InOut); $c.Connect(5000)
   $w = New-Object IO.StreamWriter($c, (New-Object Text.UTF8Encoding $false)); $w.Write(($q | ConvertTo-Json -Depth 8 -Compress) + "`n"); $w.Flush(); $r = (New-Object IO.StreamReader($c)).ReadLine(); $c.Dispose(); $r | ConvertFrom-Json }
 function Loaded { foreach ($i in 1..40) { $s = try { Ask @{ do = 'status' } } catch { $null }; if ($s.network -eq 'loaded' -and $s.filter -eq 'loaded') { break }; Start-Sleep 1 }; "$($s.filter) / $($s.network)" }
-function Rules($network) { $r = Ask @{ do = 'rules' }
-  $r = Ask @{ do = 'set-rules'; rules = @{ version = 1; apps = @(@{ id = 1; name = 'NetTest'; program = 'C:\t\app'; folders = @(@{ path = 'C:\t\child' }, @{ path = 'C:\t\out'; write = $true }); network = $network }) } }
+# the service gives the app its number; an earlier one may have belonged to another app
+function Rules($network) { $a = @{ name = 'NetTest'; program = 'C:\t\app'; folders = @(@{ path = 'C:\t\child' }, @{ path = 'C:\t\out'; write = $true }); network = $network }; if ($script:id) { $a.id = $script:id }
+  $r = Ask @{ do = 'set-rules'; rules = @{ version = 1; apps = @($a) } }; if ($r.ok) { $script:id = $r.rules.apps[0].id }
   Start-Sleep 2; "$($r.error)$(Loaded)" }
 # lines with this answer
 function Count($lines, $what) { @(@($lines) -match "$what$").Count }
@@ -22,7 +23,8 @@ foreach ($n in 'app', 'child', 'free') { [void](mkdir "C:\t\$n"); Copy-Item "$in
 
 $l = @(& $app try 0 $good $far) + @(& $app run $child try 0 $good $far)
 Check 'before: app and child reach both addresses (control)' ((Count $l 'open') -eq 4) $l
-$s = Rules @{ mode = 'allow-list'; allow = @('example.com') }; Check 'the list is in force' ($s -match 'loaded / loaded') $s
+$s = Rules @{ mode = 'allow-list'; allow = @('example.com') }; Check 'the list is in force' ($s -eq 'loaded / loaded') $s
+if ($s -ne 'loaded / loaded') { 'NO LIST, NOTHING MORE TO TEST'; & $set uninstall --quiet --remove-data; exit 3 }
 
 '--- the first moment of a program that the app starts'
 $l = foreach ($i in 1..40) { & $app run $child try 0 $far }; $early = Count $l 'open'

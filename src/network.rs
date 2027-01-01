@@ -484,7 +484,9 @@ impl State {
             self.status.problem = Some(e);
         }
 
-        let (mut files, shared) = self.family.paths();
+        let (mut files, mut shared) = self.family.paths();
+        // an app's own program is the app, whoever starts it: never left open, also when the process list can't tell yet whose it is
+        shared.retain(|p| !self.apps.iter().any(|a| a.owns(p)));
         for (path, ids) in &self.own {
             files.entry(path.clone()).or_default().extend(ids);
         }
