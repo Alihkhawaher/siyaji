@@ -4,3 +4,5 @@
 /.wdk
 /driver/target
 /.claude
+/settings/target
+/installer/target

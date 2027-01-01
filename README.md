@@ -18,7 +18,8 @@ Tested so far with Claude.
 **[See it explained, with a live animation](https://alihkhawaher.github.io/siyaji/)**
 
 > [!WARNING]
-> **Early development, not usable yet.** The file filter works in a virtual machine. Don't install it on a PC you need.
+> **Early development. It doesn't protect your files yet.** The filter works in a virtual machine. There is a [test version](#install) to look at;
+> don't install it on a PC you need.
 
 > [!IMPORTANT]
 > **Help wanted: people who can sign it.** Windows needs a signed driver, and this part depends on the community.
@@ -97,7 +98,7 @@ There was no crash, with Windows' own driver checker switched on.
 
 ### All parts together
 
-Installed with the setup program, with made-up files and apps. 29 checks with the real driver in a virtual machine, 49 more in Windows Sandbox,
+Installed with the setup program, with made-up files and apps. 29 checks with the real driver in a virtual machine, 57 more in Windows Sandbox,
 none wrong:
 
 - A listed app can't open a closed file, and its refusal is in the log. The same app opens an allowed file.
@@ -253,13 +254,17 @@ An app may stop working when a file it needs is closed. The log shows which one.
 
 ## Install
 
-Not available yet. Normally, Windows loads a driver only with Microsoft's signature. For that, a registered organisation needs a paid certificate and somebody
+**To look at it:** the [test version](https://github.com/Alihkhawaher/siyaji/releases) is one setup file that installs and removes everything. You
+can see the settings program and add apps, but **it does not protect your files**: its driver is not signed, so the setup leaves it out and says
+so. Use Windows Sandbox or a virtual machine.
+
+**To be protected:** not available yet. Normally, Windows loads a driver only with Microsoft's signature. For that, a registered organisation needs a paid certificate and somebody
 who may sign agreements with Microsoft. There are two ways to run it:
 
 | Way | For whom |
 |---|---|
 | **A signed release** | Everyone, once the project has a [signing partner](#help-wanted-signing-partners) |
-| **Windows test mode** | People who know what it means |
+| **Windows test mode** | People who know what it means, and who build the driver and sign it with a test certificate of their own |
 
 Before you think about test mode:
 
