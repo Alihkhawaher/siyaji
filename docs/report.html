@@ -21,7 +21,7 @@
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/report.ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="page.css?v=20270102a">
-<link rel="stylesheet" href="report.css?v=20270102d">
+<link rel="stylesheet" href="report.css?v=20270102e">
 </head>
 <body class="report">
 <header class="top">
@@ -63,6 +63,7 @@
         <li><b>Every single question about the PC.</b> The same question with the same answer is written down at most once an hour. The next entry then has the number of all questions since the last one.</li>
         <li data-asked="codex" hidden><b>The app's own folders.</b> The log has <span data-n="asked"></span> requests of Codex. <span data-n="rest"></span> of these were for its own folders, for Windows, or for folders on the way. They are counted, but not drawn.</li>
         <li><b>A name for every address.</b> We looked the names up on 1 January 2027. Those we didn't find stay numbers.</li>
+        <li><b>Two rows that are not from Siyaji's log.</b> The names looked up were recorded by our own watching tool, FenceSense, from 18:05 on. The name <code>wpad</code> is how Windows searches for a proxy. How many programs went on after closing was counted by our test script.</li>
         <li><b>One false alarm of ours:</b> the questions about the antivirus up to 22:30 come from Windows' own virus check inside PowerShell. Version 0.1.3 no longer counts them.</li>
       </ul>
       <p><a href="report.json" download="siyaji-report.json">Download all the data</a> (JSON), and check it yourself. <a href="#cannot">More about the limits</a></p>
@@ -76,6 +77,7 @@
         <tr><th scope="rowgroup">2. Connections</th><td data-l="The app, by itself">Mostly OpenAI's own addresses. Also Google, and two services for error reports: Cloudflare's and Sentry. Some addresses stay numbers, because we could not name them.</td><td data-l="The agent, for a task">The log doesn't tell the agent's connections apart from the app's.</td></tr>
         <tr><th scope="rowgroup">3. Questions about the PC</th><td data-l="The app, by itself">The PC's own number, a number for Microsoft's statistics, the install date, the maker and model, whether a company manages the PC, and the network cards. A fresh Edge asks for nearly the same.</td><td data-l="The agent, for a task">The log doesn't tell them apart here either.</td></tr>
         <tr><th scope="rowgroup">With everything closed but one project</th><td data-l="The app, by itself">Codex started and worked. Refused were the other projects, the Edge files and the personal folders. Under the rules of the EU also the PC's own number, the maker and model, the statistics number and the network cards.</td><td data-l="The agent, for a task">It ran the project's tests and changed its code. Asked for a second project, it answered that Windows denied access.</td></tr>
+        <tr><th scope="rowgroup">After its window was closed</th><td colspan="2">At eleven closings, 10 to 15 of its programs went on running.</td></tr>
       </tbody>
     </table>
   </section>
@@ -90,6 +92,7 @@
         <li><b>What was allowed while everything was closed.</b> Then Siyaji wrote down only the files that it refused. With a network list, from 01:04, it also wrote down only the connections that it refused.</li>
         <li><b>Every single question about the PC.</b> The same question with the same answer is written down at most once an hour. The next entry then has the number of all questions since the last one.</li>
         <li data-asked="claude" hidden><b>The app's own folders.</b> The log has <span data-n="asked"></span> requests of Claude. <span data-n="rest"></span> of these were for its own folders, for Windows, or for folders on the way. Another <span data-n="pieces"></span> were pieces of commands that a program took for file names. Both are counted, but not drawn.</li>
+        <li><b>Two rows that are not from Siyaji's log.</b> They are the same as for Codex: the names looked up, and the programs still running.</li>
         <li><b>Who asked, during the first task.</b> Claude's agent started a hidden Edge browser to test the code. What that Edge asked for and where it connected counts as Claude's.</li>
         <li><b>A test of our own:</b> from 00:13 to 00:38 we allowed the PC's own number at most starts, to see whether refusing it stops Claude.</li>
       </ul>
@@ -101,9 +104,10 @@
       <thead><tr><th scope="col">Filter</th><th scope="col">The app, by itself</th><th scope="col">The agent, for a task</th></tr></thead>
       <tbody>
         <tr><th scope="rowgroup">1. Files</th><td data-l="The app, by itself">At nearly every start: the data folders of the browsers Chrome, Edge, Island and Prisma Access Browser, the folders <code>.ssh</code> and <code>.gnupg</code>, and the personal folders. For its list of folders: the projects, and the project lists of VS Code, Cursor and Zed.</td><td data-l="The agent, for a task">Nearly every file of the opened project, also <code>.env.example</code> and <code>customers.dev.json</code>. Not <code>.env</code>, and nothing in the other projects. It changed the limiter and its test.</td></tr>
-        <tr><th scope="rowgroup">2. Connections</th><td data-l="The app, by itself">Mostly Anthropic's own addresses. Also hCaptcha, which checks that you are a person, and Datadog, a logging service. Some addresses stay numbers, because we could not name them.</td><td data-l="The agent, for a task">The log doesn't tell the agent's connections apart from the app's.</td></tr>
+        <tr><th scope="rowgroup">2. Connections</th><td data-l="The app, by itself">Mostly Anthropic's own addresses. Also hCaptcha, which checks that you are a person, and Datadog, a logging service. Some addresses stay numbers, because we could not name them. Claude also looked up the name <code>s-cdn.anthropic.com</code> at 19 moments between 22:57 and 01:22, among them at 4 of the ten starts in a row. It <a href="./#resolver">leads to another company's address</a>. Our test network blocks that name, so there was no connection to it.</td><td data-l="The agent, for a task">The log doesn't tell the agent's connections apart from the app's.</td></tr>
         <tr><th scope="rowgroup">3. Questions about the PC</th><td data-l="The app, by itself">The accounts on the PC, the network cards, the PC's own number, signs of a remote desktop, what starts with Windows, the sound devices, a number for Microsoft's statistics, and the install date.</td><td data-l="The agent, for a task">During the first task also the maker and model, the Microsoft account, and whether a company manages the PC. These came from the hidden Edge.</td></tr>
         <tr><th scope="rowgroup">With everything closed but one project</th><td data-l="The app, by itself">Under the rules of the EU, 4 of 5 starts without consent worked. The first one failed, and we don't know why. Under Saudi Arabia's rules we tried it once, and it worked. Refused were the other projects, the project lists of the other coding tools, the browsers' folders, the keys and the personal folders.</td><td data-l="The agent, for a task">It worked on the code again. Asked to list a confidential project, it answered that access was denied, under the rules of both regions.</td></tr>
+        <tr><th scope="rowgroup">After its window was closed</th><td colspan="2">At eleven closings, 9 to 12 of its programs went on running.</td></tr>
       </tbody>
     </table>
     <h3>Its list of folders</h3>
@@ -112,11 +116,6 @@
       <li>Some of them then stood under "Recent" in its list of folders; we saw three. In ten starts, it asked for the projects twice.</li>
       <li>At 23:31:16 it connected to Anthropic four times. We can't see what was sent, or whether it had to do with the list.</li>
       <li>After that, it asked for nothing in the project <code>inference-gateway</code> until the person allowed it at about 23:39:21. Then, without a message, it asked for the Git folder, its own setting files, names of folders, and three project files. We had put back those three before the test, so Git had to check them again.</li>
-    </ul>
-    <h3>Two things that are not on the timeline</h3>
-    <ul class="plainlist">
-      <li>Claude looked up the name <code>s-cdn.anthropic.com</code> four times that evening. It <a href="./#resolver">leads to another company's address</a>. Our test network blocks that name, so there was no connection to it.</li>
-      <li>After its window was closed, 9 to 12 of its programs went on running.</li>
     </ul>
   </section>
 
@@ -146,7 +145,9 @@
         <tr><th scope="rowgroup">The agent, told to fetch <code>example.com</code> with curl</th><td data-l="Codex">It got nothing, but Siyaji's log has no refusal. Probably Codex's own sandbox stopped it, so we don't count this as ours.</td><td data-l="Claude">Siyaji refused it, at 01:24:07. The same command outside the fence got its answer.</td></tr>
       </tbody>
     </table>
-    <p><b>A star in a name did not do what it promises.</b> Codex's first list had names such as <code>*.chatgpt.com</code>. A star works only for names that Windows itself looks up, and Codex looks up many by itself. So 171 connections to OpenAI's own addresses were refused. With each name written in full, none of these were. Some addresses that we can't name were still refused. The window of 0.1.3 doesn't say this about the star yet.</p>
+    <p><b>A star in a name did not work.</b> Codex's first list had names with a star, such as <code>*.chatgpt.com</code>. This was a fault in Siyaji: it read the names from a list that Windows 11 gives out empty. So in 0.1.3 on Windows 11 a star works for no app. Write each name in full. We have fixed it in the source and are testing it now.</p>
+    <p>With the stars, 339 connections to OpenAI's own addresses were refused. With full names it was 204, all to <code>chat.openai.com</code>, which we had left out of our list. Codex worked both times.</p>
+    <p class="small">An earlier text here said that Codex looks up its names by itself. That was wrong.</p>
   </section>
 
   <section id="how">
@@ -184,6 +185,6 @@
   </section>
 </main>
 <footer><p>Siyaji is open source (GPL-3.0) and not commercial. It is not connected to Anthropic or OpenAI. This page sets no cookies and loads nothing from other sites.</p></footer>
-<script src="report.js?v=20270102d"></script>
+<script src="report.js?v=20270102e"></script>
 </body>
 </html>

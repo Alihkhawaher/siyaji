@@ -7,7 +7,7 @@
   const W = { // English, Arabic
     steps: ['What we did', 'ما فعلناه'], files: ['Filter 1: files', 'المرشّح 1: الملفات'], conns: ['Filter 2: connections', 'المرشّح 2: الاتصالات'], facts: ['Filter 3: questions about the PC', 'المرشّح 3: الأسئلة عن الجهاز'],
     project: ['The opened project', 'المشروع المفتوح'], others: ['Other projects', 'مشاريع أخرى'], ai: ['Other AI and coding tools', 'أدوات برمجة وذكاء اصطناعي'], browser: ['Browser data', 'بيانات المتصفح'], keys: ['Keys', 'المفاتيح'],
-    personal: ['Personal folders', 'المجلدات الشخصية'], net: ['Addresses', 'العناوين'], fact: ['Questions', 'الأسئلة'],
+    personal: ['Personal folders', 'المجلدات الشخصية'], net: ['Addresses', 'العناوين'], fact: ['Questions', 'الأسئلة'], name: ['Names looked up', 'أسماء بحث عنها'], cdn: ['s-cdn.anthropic.com', 's-cdn.anthropic.com'], after: ['After its window was closed', 'بعد إغلاق نافذته'], left: ['Programs still running', 'برامج ظلت تعمل'],
     app: ['the app', 'التطبيق'], agent: ['the agent', 'الوكيل'], refused: ['refused', 'مرفوض'], working: ['The agent works', 'الوكيل يعمل'],
     monitor: ['Monitor mode: nothing refused', 'وضع المراقبة: لا يُرفض شيء'], closed: ['All closed but one project', 'كل شيء مغلق إلا مشروعًا'], list: ['A network list alone: files and questions allowed', 'قائمة شبكة وحدها: الملفات والأسئلة مسموحة'], three: ['All three filters: a list, and one project open', 'المرشّحات الثلاثة: قائمة، ومشروع واحد مفتوح'], off: ['The app was closed', 'كان التطبيق مغلقًا'], none: ['not recorded yet', 'لم يكن يُسجَّل بعد'], free: ['allowed here, so not written down', 'مسموح هنا، لذلك لا يُكتب'],
     inn: ['Zoom in', 'تكبير'], out: ['Zoom out', 'تصغير'], all: ['Whole test', 'الاختبار كله'], prev: ['Step before', 'الخطوة السابقة'], next: ['Next step', 'الخطوة التالية'], jump: ['Jump to a step', 'انتقل إلى خطوة'],
@@ -18,7 +18,7 @@
     hint: ['Drag to move. Pinch, or click the timeline and turn the wheel, to zoom. Keys: arrows, + and −, 0 for the whole test, N and P for the next and previous mark.',
       'اسحب للتحريك. وللتكبير باعد بين إصبعين، أو انقر الخط الزمني ثم أدر العجلة. المفاتيح: الأسهم، و+ و−، و0 للاختبار كله، وN وP للعلامة التالية والسابقة.'],
     label: ['Timeline. All of it is also in the table below it.', 'خط زمني. وكل ما فيه موجود أيضًا في الجدول تحته.'] };
-  const NAMES = { 'your own network': 'الشبكة المحلية', 'the local network': 'الشبكة المحلية', 'an error reporting service': 'خدمة لتقارير الأخطاء', 'error reports of web pages': 'تقارير أخطاء صفحات الويب', 'a logging service': 'خدمة لتسجيل الأحداث' };
+  const NAMES = { 'your own network': 'الشبكة المحلية', 'the local network': 'الشبكة المحلية', 'an error reporting service': 'خدمة لتقارير الأخطاء', 'error reports of web pages': 'تقارير أخطاء صفحات الويب', 'a logging service': 'خدمة لتسجيل الأحداث', 'a web host': 'شركة لاستضافة المواقع' };
   const w = k => W[k][L], NUM = new Intl.NumberFormat('en'), num = n => NUM.format(n), few = n => n < 1000 ? '' + n : n < 1e4 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(n / 1000) + 'k';
   const many = n => AR ? `${num(n)} ${n === 1 ? 'مرة واحدة' : 'مرة'}`.replace('1 مرة واحدة', 'مرة واحدة') : n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`;
   const things = n => AR ? `${num(n)} ${n >= 3 && n <= 10 ? 'سجلات' : 'سجلًا'}`.replace(/^1 .*/, 'سجل واحد').replace(/^2 .*/, 'سجلان') : n === 1 ? '1 entry' : `${num(n)} entries`;
@@ -26,7 +26,7 @@
   const button = (text, name, act) => { const b = el('button', '', text); b.type = 'button'; if (name) { b.setAttribute('aria-label', name); b.title = name } b.onclick = act; return b };
   const two = n => ('' + n).padStart(2, '0'), clockOf = (t, sec = true) => { const d = new Date(t); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}${sec ? ':' + two(d.getUTCSeconds()) : ''}` };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const GROUPS = [['files', ['project', 'others', 'ai', 'browser', 'keys', 'personal']], ['conns', ['net']], ['facts', ['fact']]], FILES = new Set(GROUPS[0][1]);
+  const GROUPS = [['files', ['project', 'others', 'ai', 'browser', 'keys', 'personal']], ['conns', ['net', 'name', 'cdn']], ['facts', ['fact']], ['after', ['left']]], KNOWN = new Set(GROUPS.flatMap(g => g[1])), FILES = new Set(GROUPS[0][1]);
   const TICKS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].map(s => s * 1000), CLOSEST = 20000, APART = 46;
   const bar = (c, x, y, wide, high, r) => { c.beginPath(); c.roundRect(x, y, wide, high, r) };
 
@@ -39,8 +39,10 @@
     const real = t => { for (const p of pauses) { const a = p.a; if (t <= a) return t; if (t < a + p.left) return a + (t - a) * (p.b - a) / p.left; t += p.b - a - p.left } return t };
     const ms = t => drawn(Date.parse(t + 'Z')), clock = (t, sec) => clockOf(real(t), sec);
     const word = e => { if (e.k === 'fact') return names[e.w] ? names[e.w][AR ? 'ar' : 'en'] : e.w; if (AR && e.k === 'net') for (const n in NAMES) if (e.w.includes(n)) return e.w.replace(', ' + n, '، ' + NAMES[n]).replace(n, NAMES[n]); return e.w };
-    const events = app.events.map(e => ({ ...e, a: ms(e.a), b: ms(e.b) })).sort((p, q) => p.a - q.a);
+    // one name has a row of its own: it looks like the maker's and leads to another company
+    const events = app.events.map(e => ({ ...e, k: e.k === 'name' && e.w === 's-cdn.anthropic.com' ? 'cdn' : e.k, a: ms(e.a), b: ms(e.b) })).filter(e => KNOWN.has(e.k)).sort((p, q) => p.a - q.a);
     const steps = app.steps.map((s, i) => ({ ...s, i, a: ms(s.t), b: s.end ? ms(s.end) : 0, text: s[AR ? 'ar' : 'en'] }));
+    const namesFrom = app['names-from'] ? ms(app['names-from']) : 0, here = new Set(events.map(e => e.k)), range_ = list => { const v = list.map(e => +e.w), a = Math.min(...v), b = Math.max(...v); return a === b ? '' + a : `${a}–${b}` };
     let factsFrom = app['facts-from'] ? ms(app['facts-from']) : 0;
     const first = Math.min(steps[0].a, events.length ? events[0].a : Infinity), last = Math.max(...steps.map(s => s.b || s.a), events.reduce((m, e) => Math.max(m, e.b), 0)), pad = (last - first) * .015 + 2000;
     if (factsFrom - first < 60000) factsFrom = 0;   // there from the start
@@ -67,7 +69,7 @@
     const both = new Set(events.filter(e => e.who === 'agent').map(e => e.k));
     const layout = () => {
       const width = box.clientWidth; wide = width >= 720; const side = wide ? 184 : 0; x0 = AR ? 6 : side + 6; x1 = width - (AR ? side : 0) - 6; rows = []; heads = [];
-      let y = 92; for (const [g, kinds] of GROUPS) { heads.push({ g, y }); y += 30; for (const k of kinds) { const name = wide ? 0 : 20, lanes = both.has(k) ? 2 : 1, h = name + lanes * 24 + 8; rows.push({ k, y, h, top: y + name + 4, lanes }); y += h } y += 8 }
+      let y = 92; for (const [g, kinds] of GROUPS) { heads.push({ g, y }); y += 30; for (const k of kinds) { if ((k === 'cdn' || k === 'left') && !here.has(k)) continue; const name = wide ? 0 : 20, lanes = both.has(k) ? 2 : 1, h = name + lanes * 24 + 8; rows.push({ k, y, h, top: y + name + 4, lanes }); y += h } y += 8 }
       high = y + 12; canvas.style.height = high + 'px'; scale = Math.min(3, devicePixelRatio || 1); canvas.width = width * scale; canvas.height = high * scale;
       const s = getComputedStyle(root); for (const k of ['bg', 'panel', 'raised', 'line', 'cline', 'text', 'soft', 'app', 'agent', 'no', 'in']) colour[k] = s.getPropertyValue('--' + k).trim() };
     const px = t => x0 + (t - from) / (to - from) * (x1 - x0), at = x => from + (x - x0) / (x1 - x0) * (to - from);
@@ -91,7 +93,9 @@
       const x = px(m.a), n = m.list.length, tone = colour[m.who], on = m === hover || chosen && m.k === chosen.k && m.who === chosen.who && m.a === chosen.a;
       const end = Math.min(x1, px(m.end)); if (end - x > 8) { c.fillStyle = tone; c.globalAlpha = .35; c.fillRect(Math.max(x0, x), m.y + 9, end - Math.max(x0, x), 2); c.globalAlpha = 1 }
       if (x < x0 - 30 || x > x1 + 6) { m.box = null; return }
-      let wid = 15; if (n === 1) { c.lineWidth = 2; c.strokeStyle = colour.panel; c.fillStyle = tone; if (m.no) sign(x, m.y, m.who); else { if (m.who === 'agent') bar(c, x - 6, m.y - 6, 12, 12, 2); else { c.beginPath(); c.arc(x, m.y, 6, 0, 7) } c.fill(); c.stroke() } m.box = [x - 12, x + 12] }
+      let wid = 15; if (m.k === 'left') { // not a request but a count, so it looks different
+        const text = range_(m.list); c.font = font(12, 600); wid = Math.max(22, c.measureText(text).width + 12); const left = Math.min(x - 7, x1 + 5 - wid); c.fillStyle = colour.raised; c.strokeStyle = colour.text; c.lineWidth = 1.5; bar(c, left, m.y - 10, wid, 20, 4); c.fill(); c.stroke(); c.fillStyle = colour.text; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillText(text, left + wid / 2, m.y + .5); m.box = [left - 3, left + wid + 3] }
+      else if (n === 1) { c.lineWidth = 2; c.strokeStyle = colour.panel; c.fillStyle = tone; if (m.no) sign(x, m.y, m.who); else { if (m.who === 'agent') bar(c, x - 6, m.y - 6, 12, 12, 2); else { c.beginPath(); c.arc(x, m.y, 6, 0, 7) } c.fill(); c.stroke() } m.box = [x - 12, x + 12] }
       else {
         const text = few(n), allNo = m.no === n; c.font = font(12, 600); const t = c.measureText(text).width; wid = Math.max(20, t + 12); let left = x - 7; if (to >= FULL[1] - 1) left = Math.min(left, x1 + 5 - wid - (allNo ? 13 : m.no ? 6 : 0)); // the last ones stay whole
         if (allNo) { c.fillStyle = colour.panel; c.strokeStyle = colour.no; c.lineWidth = 2; bar(c, left, m.y - 9, wid + 13, 18, m.who === 'agent' ? 3 : 9); c.fill(); c.stroke(); sign(left + 9, m.y, m.who, 4.2); c.font = font(12, 600); c.fillStyle = colour.no; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillText(text, left + 15 + (wid - 4) / 2, m.y + .5); wid += 13 }
@@ -123,6 +127,7 @@
       for (const r of rows) { c.fillStyle = colour.line; c.fillRect(x0 - 6, r.y + r.h - 1, x1 - x0 + 12, 1);
         // stretches without a record: before the third filter existed, and the allowed project while all else is closed (the log then has only what was refused)
         const blank = (a, b, text) => { a = Math.max(x0 - 6, a); b = Math.min(x1 + 6, b); if (b <= a) return; const top = r.top - 1, h = r.lanes * 24 + 2; c.fillStyle = colour.raised; c.fillRect(a, top, b - a, h); hatch(a, top, b - a, h, colour.line); const t = cut(text, b - a - 14, 12.5); if (t) { c.font = font(12.5); const tw = c.measureText(t).width; c.fillStyle = colour.raised; c.fillRect((AR ? b - 8 - tw : a + 8) - 4, top + h / 2 - 9, tw + 8, 18); write(t, AR ? b - 8 : a + 8, top + h / 2, colour.soft, 12.5, 400, AR ? 'right' : 'left') } };
+        if ((r.k === 'name' || r.k === 'cdn') && namesFrom > from && namesFrom - first > 60000) blank(x0 - 6, px(namesFrom), w('none'));
         if (r.k === 'fact' && factsFrom > from) blank(x0 - 6, px(factsFrom), w('none'));
         if (r.k === 'project') for (const s of spans) if (s.mode === 'closed' || s.mode === 'three') blank(px(s.a), px(s.b), w('free'));
         if (FILES.has(r.k)) for (const s of spans) if (s.mode === 'list') blank(px(s.a), px(s.b), r.k === 'project' ? w('free') : '');
@@ -152,18 +157,18 @@
     // what is under the pointer
     const find = (x, y) => { let best = null, far = 1e9; for (const m of marks) if (m.box && Math.abs(y - m.y) <= 14) { const d = x < m.box[0] ? m.box[0] - x : x > m.box[1] ? x - m.box[1] : 0; if (d < 12 && d < far) { far = d; best = m } } return best };
     const badge = (x, y) => y >= 26 && y <= 60 ? badges.find(b => b.box && x >= b.box[0] && x <= b.box[1]) : null;
-    const span = m => { const a = when(m.a), b = when(m.end); return a === b ? a : `${a} – ${b}` }, filter = k => FILES.has(k) ? w('files') : k === 'net' ? w('conns') : w('facts');
+    const span = m => { const a = when(m.a), b = when(m.end); return a === b ? a : `${a} – ${b}` }, filter = k => FILES.has(k) ? w('files') : k === 'fact' ? w('facts') : k === 'left' ? w('after') : w('conns'), running = list => AR ? `${range_(list)} من برامجه ظلت تعمل` : `${range_(list)} of its programs went on`;
     const time = text => { const b = el('bdi', 'time', text); b.dir = 'ltr'; return b };
     function showTip(x, y, m) {
       tip.hidden = !m; if (!m) return; tip.textContent = ''; const n = m.list.length, e = m.list[0];
-      tip.append(el('b', '', n === 1 ? word(e) : things(n)), time(span(m)), el('span', '', `${w(m.k)}, ${w(m.who)}${m.no ? ', ' + w('refused') + (n > 1 ? ': ' + num(m.no) : '') : ''}`)); tip.firstChild.dir = 'auto';
+      tip.append(el('b', '', m.k === 'left' ? running(m.list) : n === 1 ? word(e) : things(n)), time(span(m)), el('span', '', `${w(m.k)}${m.k === 'left' ? '' : ', ' + w(m.who)}${m.no ? ', ' + w('refused') + (n > 1 ? ': ' + num(m.no) : '') : ''}`)); tip.firstChild.dir = 'auto';
       const wid = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = clamp(x - wid / 2, 4, box.clientWidth - wid - 4) + 'px'; tip.style.top = (m.y - h - 18 > 0 ? m.y - h - 18 : m.y + 20) + 'px' }
     const finish = more => { const row = el('p', 'acts'); if (more) row.append(more); row.append(button(w('close'), '', () => { chosen = null; panel.hidden = true; paint(); box.focus({ preventScroll: true }) })); panel.append(row); panel.hidden = false; panel.scrollTop = 0; paint() };
     function show(m) {
       chosen = m; tip.hidden = true; panel.textContent = ''; const head = el('p', 'head'), total = m.list.reduce((n, e) => n + e.n, 0);
-      head.append(el('i', `key ${m.who}`), el('b', '', `${w(m.k)}, ${w(m.who)}`), time(span(m)), el('span', '', `${filter(m.k)}. ${m.list.length > 1 ? things(m.list.length) + (AR ? '، ' : ', ') : ''}${many(total)}${m.no ? (AR ? '، ' : ', ') + w('refused') + (m.list.length > 1 ? ': ' + num(m.no) : '') : ''}`)); panel.append(head);
-      const same = new Map(); for (const e of m.list) { const key = `${e.w}|${e.no || ''}|${e.did || ''}`, o = same.get(key); if (o) { o.n += e.n; o.b = Math.max(o.b, e.b) } else same.set(key, { ...e }) }
-      const list = el('ul'); [...same.values()].slice(0, 40).forEach(e => { const li = el('li'), name = el('bdi', 'name', word(e)); name.dir = 'auto'; li.append(time(when(e.a)), name, el('span', '', many(e.n) + (e.did ? (AR ? '، ' : ', ') + w(e.did === 'move' ? 'moved' : 'changed') : ''))); if (e.no) li.append(el('em', 'no', w('refused'))); list.append(li) });
+      head.append(el('i', `key ${m.who}`), el('b', '', w(m.k) + (m.k === 'left' ? '' : ', ' + w(m.who))), time(span(m)), el('span', '', m.k === 'left' ? running(m.list) : `${filter(m.k)}. ${m.list.length > 1 ? things(m.list.length) + (AR ? '، ' : ', ') : ''}${many(total)}${m.no ? (AR ? '، ' : ', ') + w('refused') + (m.list.length > 1 ? ': ' + num(m.no) : '') : ''}`)); panel.append(head);
+      const same = new Map(); for (const e of m.list) { const key = m.k === 'left' ? e.a : `${e.w}|${e.no || ''}|${e.did || ''}`, o = same.get(key); if (o) { o.n += e.n; o.b = Math.max(o.b, e.b) } else same.set(key, { ...e }) }
+      const list = el('ul'); [...same.values()].slice(0, 40).forEach(e => { const li = el('li'), name = el('bdi', 'name', m.k === 'left' ? running([e]) : word(e)); name.dir = 'auto'; li.append(time(when(e.a)), name, el('span', '', m.k === 'left' ? '' : many(e.n) + (e.did ? (AR ? '، ' : ', ') + w(e.did === 'move' ? 'moved' : 'changed') : ''))); if (e.no) li.append(el('em', 'no', w('refused'))); list.append(li) });
       panel.append(list); if (same.size > 40) panel.append(el('p', 'small', `${num(same.size - 40)} ${w('more')}`));
       finish(m.last > m.a && to - from > CLOSEST * 1.01 ? button(w('here'), '', () => { const s = Math.max(CLOSEST, (m.last - m.a) * 1.25); panel.hidden = true; chosen = null; go(...inside((m.a + m.last - s) / 2, (m.a + m.last + s) / 2)); box.focus({ preventScroll: true }) }) : null) }
     function showStep(s) { chosen = null; panel.textContent = ''; const p = el('p', 'head'); p.append(el('i', `key ${s.who === 'agent' ? 'agent' : 'us'}`), el('b', '', `${w('step')} ${s.i + 1}`), time(when(s.a) + (s.b ? ` – ${when(s.b)}` : ''))); if (s.about) p.insertBefore(el('span', '', w('about')), p.lastChild); panel.append(p, el('p', '', s.text)); finish(null) }
@@ -197,6 +202,7 @@
         const order = GROUPS.flatMap(g => g[1]), sorted = [...groups.values()].sort((p, q) => order.indexOf(p[0].k) - order.indexOf(q[0].k) || (p[0].who > q[0].who ? -1 : 1)), label = () => { const td = el('th', ''); td.scope = 'rowgroup'; td.append(time(when(s.a < first ? first : s.a)), ` ${s.i < 0 ? '' : s.i + 1 + '. '}${s.text}`); return td };
         if (!sorted.length) { const r = el('tr'), td = el('td', '', w('nothing')); td.colSpan = 2; r.append(label(), td); body.append(r); return }
         sorted.forEach((g, n) => { const r = el('tr'), names = new Map(); if (!n) { const td = label(); td.rowSpan = sorted.length; r.append(td) } let all = 0, no = 0; for (const e of g) { all += e.n; if (e.no) no += e.n; names.set(word(e), (names.get(word(e)) || 0) + e.n) }
+          if (g[0].k === 'left') { r.append(el('td', '', w('left')), el('td', '', running(g) + ': ' + g.map(e => e.w).join(', '))); body.append(r); return }
           const td = el('td'); td.append(`${many(all)}${no ? (AR ? '، ' : ', ') + w('refused') + ': ' + num(no) : ''}: `); const top = [...names].sort((p, q) => q[1] - p[1]); top.slice(0, 8).forEach(([x], q) => { const b = el('bdi', '', x); td.append(q ? (AR ? '، ' : ', ') : '', b) }); if (top.length > 8) td.append(AR ? ` و${num(top.length - 8)} غيرها` : ` and ${num(top.length - 8)} more`);
           r.append(el('td', '', `${w(g[0].k)}, ${w(g[0].who)}`), td); body.append(r) }) }); more.append(t) };
       more.addEventListener('toggle', () => { if (more.open) fill() }); if (more.open) fill() }
