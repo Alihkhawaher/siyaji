@@ -194,7 +194,8 @@
     new ResizeObserver(() => { if (box.clientWidth) { layout(); forZoom = 0; draw() } }).observe(box);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { layout(); forZoom = 0; draw() }) }
 
-  let moved = false; for (const e of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true }, { once: true, passive: true });
+  let moved = false; for (const e of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true }, { passive: true });
+  addEventListener('hashchange', () => { moved = false });   // a click in the menu while the page still loads
   fetch('report.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
     for (const root of places) { const app = d.apps[root.dataset.app]; if (!app) { root.closest('section, .asked')?.setAttribute('hidden', ''); continue } if (d['made-up']) root.before(el('p', 'made-up', w('made'))); timeline(root, app, d.facts || {}) }
     for (const e of document.querySelectorAll('[data-asked]')) { const a = d.apps[e.dataset.asked]; if (a) { e.hidden = false; for (const n of e.querySelectorAll('[data-n]')) n.textContent = num(a[n.dataset.n] || 0) } }
