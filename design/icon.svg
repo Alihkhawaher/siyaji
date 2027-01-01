@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="256" height="256">
+  <title>pcbash</title>
+  <!-- A wall around a dot, with one opening. Drawn on whole pixels at 16 x 16. One tile for light and dark. -->
+  <rect width="16" height="16" rx="3" fill="#0F7F88"/>
+  <path d="M6 12H4V4h8v8h-2" fill="none" stroke="#fff" stroke-width="2"/>
+  <rect x="7" y="7" width="2" height="2" fill="#fff"/>
+</svg>

@@ -198,6 +198,15 @@ impl Filter {
         let m: Vec<u8> = [pid, app].iter().flat_map(|x| x.to_le_bytes()).collect();
         self.ask(4, &m, &mut []).map(|_| ())
     }
+
+    /// Which app is this program fenced in as? None: it isn't. A filter from before 2027-01-02 doesn't know the question: an error.
+    pub fn app_of(&self, pid: u32) -> Res<Option<u32>> {
+        let mut b = [0u8; 4];
+        match self.ask(5, &pid.to_le_bytes(), &mut b)? {
+            4 => Ok(Some(u32::from_le_bytes(b)).filter(|a| *a != 0)),
+            n => Err(format!("the filter's answer has {n} bytes")),
+        }
+    }
 }
 
 impl Drop for Filter {

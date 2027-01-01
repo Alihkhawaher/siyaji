@@ -1,0 +1,21 @@
+# One exe that installs and removes pcbash. Build it with installer/build.ps1: that builds the programs first and packs them in.
+[package]
+name = "pcbash-setup"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pcbash = { path = ".." }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_ProcessStatus"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

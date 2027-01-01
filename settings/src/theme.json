@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "about": "Colours are sRGB. Sizes are pixels at 100% display scaling. Signs are drawn in a 16 x 16 square, line width 1.5, round ends; 'dot' is a filled circle [x, y, radius], 'ring' an outlined one. How to use it: STYLE.md. Checked by build.py.",
+  "font": {
+    "family": ["Segoe UI", "Tahoma", "sans-serif"],
+    "mono": ["Cascadia Mono", "Consolas", "monospace"],
+    "files": { "regular": "segoeui.ttf", "semibold": "seguisb.ttf", "mono": "consola.ttf" },
+    "size": { "title": 24, "heading": 18, "body": 15, "small": 13 },
+    "line": { "title": 32, "heading": 26, "body": 22, "small": 18 },
+    "weight": { "title": 600, "heading": 600, "strong": 600, "body": 400, "small": 400 }
+  },
+  "space": { "xs": 4, "s": 8, "m": 12, "l": 16, "xl": 24, "xxl": 32 },
+  "corner": { "control": 4, "panel": 8, "badge": 4 },
+  "size": {
+    "control": 36, "row": 52, "nav": 200, "sign": 16, "signLarge": 24, "focusRing": 2, "line": 1,
+    "window": [1000, 720], "windowMin": [720, 520], "textMax": 640, "contentMax": 860
+  },
+  "motion": { "ms": 120, "note": "Only for showing and hiding. None when Windows' animations are off." },
+  "light": {
+    "background": "#F4F6F7", "panel": "#FFFFFF", "raised": "#E9EEF0", "line": "#CCD5DA", "controlLine": "#76848C",
+    "text": "#172026", "textSoft": "#4A5861", "textOff": "#5E6B73",
+    "accent": "#0B6870", "accentHover": "#08555C", "onAccent": "#FFFFFF", "selected": "#DCEEEF", "focus": "#0B6870",
+    "state": {
+      "protecting":   { "ink": "#0B6870", "fill": "#DCEEEF" },
+      "monitoring":   { "ink": "#474BA3", "fill": "#E7E8F8" },
+      "notProtected": { "ink": "#A3331F", "fill": "#FBE7E2" },
+      "worthALook":   { "ink": "#7A4F00", "fill": "#FBEFD5" },
+      "refused":      { "ink": "#3C4A53", "fill": "#E6EBEE" },
+      "allowed":      { "ink": "#2A6633", "fill": "#E1F1E3" }
+    }
+  },
+  "dark": {
+    "background": "#14191C", "panel": "#1D2428", "raised": "#283136", "line": "#3A464D", "controlLine": "#83919A",
+    "text": "#EDF2F4", "textSoft": "#B1BEC5", "textOff": "#93A1A9",
+    "accent": "#6CC7CC", "accentHover": "#8AD6DA", "onAccent": "#0B2326", "selected": "#1F3B3F", "focus": "#6CC7CC",
+    "state": {
+      "protecting":   { "ink": "#7AD0D4", "fill": "#1C3A3E" },
+      "monitoring":   { "ink": "#BABEF8", "fill": "#2C2F58" },
+      "notProtected": { "ink": "#FFA592", "fill": "#4A241C" },
+      "worthALook":   { "ink": "#F2C873", "fill": "#433511" },
+      "refused":      { "ink": "#C6D1D7", "fill": "#313C42" },
+      "allowed":      { "ink": "#95D5A0", "fill": "#1F3D26" }
+    }
+  },
+  "sign": {
+    "protecting":   [ { "line": [[2,2],[14,2],[14,14],[2,14]], "closed": true }, { "dot": [8,8,2.5] } ],
+    "monitoring":   [ { "line": [[1,8],[4,4.6],[8,3.2],[12,4.6],[15,8],[12,11.4],[8,12.8],[4,11.4]], "closed": true }, { "dot": [8,8,2.3] } ],
+    "notProtected": [ { "line": [[8,1.5],[15,14],[1,14]], "closed": true }, { "line": [[8,6],[8,9.5]] }, { "dot": [8,11.8,0.9] } ],
+    "worthALook":   [ { "ring": [6.5,6.5,4.7] }, { "line": [[10,10],[14.5,14.5]] } ],
+    "refused":      [ { "ring": [8,8,6.3] }, { "line": [[4.8,8],[11.2,8]] } ],
+    "allowed":      [ { "line": [[2.5,8.5],[6.3,12.3],[13.5,4]] } ],
+    "never":        [ { "line": [[3,7],[13,7],[13,14],[3,14]], "closed": true }, { "line": [[5,7],[5,4],[6.5,2],[9.5,2],[11,4],[11,7]] } ],
+    "apps":         [ { "line": [[2,3],[14,3],[14,13],[2,13]], "closed": true }, { "line": [[2,6],[14,6]] } ],
+    "log":          [ { "line": [[3,4],[13,4]] }, { "line": [[3,8],[13,8]] }, { "line": [[3,12],[9,12]] } ],
+    "settings":     [ { "line": [[2,5],[14,5]] }, { "line": [[2,11],[14,11]] }, { "dot": [10,5,2] }, { "dot": [6,11,2] } ]
+  }
+}

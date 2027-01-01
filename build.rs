@@ -3,7 +3,14 @@ fn main() {
         return;
     }
     let mut r = winresource::WindowsResource::new();
-    r.set("ProductName", "pcbash").set("FileDescription", "pcbash").set("CompanyName", "Technlov");
+    r.set("ProductName", "Siyaji").set("FileDescription", "Siyaji").set("CompanyName", "Technlov");
+    // Only said when it is there: Cargo builds everything again each time for a file that is missing. Without these lines it looks at all files
+    // of the project, so it also notices when the icon comes.
+    if std::path::Path::new("design/icon.ico").is_file() {
+        println!("cargo:rerun-if-changed=build.rs");
+        println!("cargo:rerun-if-changed=design/icon.ico");
+        r.set_icon("design/icon.ico");
+    }
     // version 6 of the common controls: the Accept window is a TaskDialog
     r.set_manifest(
         r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">

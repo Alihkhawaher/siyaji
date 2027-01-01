@@ -12,7 +12,7 @@
 #![allow(static_mut_refs)]
 mod nt;
 use core::mem::{size_of, zeroed};
-use core::ptr::{addr_of_mut, null_mut};
+use core::ptr::{addr_of, addr_of_mut, null_mut};
 use core::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
 use nt::*;
 
@@ -484,6 +484,17 @@ unsafe extern "system" fn message(_: Ptr, from: *const u8, size: u32, out: *mut 
             }
             forget(pid);
             if fence(pid, app as u16) { SUCCESS } else { NO_RESOURCES }
+        }
+        // is this program fenced in, and as which app? 0: no
+        5 if size >= 8 && !out.is_null() && room >= 4 => {
+            let mut pid = [0u8; 4];
+            let s = pcb_copy(pid.as_mut_ptr(), from.add(4), 4, 1);
+            if s < 0 {
+                return s;
+            }
+            let app = app_of(u32::from_le_bytes(pid) as usize).unwrap_or(0) as u32;
+            *done = 4;
+            pcb_copy(out, addr_of!(app).cast(), 4, 0)
         }
         _ => INVALID_PARAMETER,
     }

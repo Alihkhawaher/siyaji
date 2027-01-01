@@ -68,7 +68,7 @@ you hand them over, whatever its maker intends and whatever the next update does
 | **`pcbash` command** | The agent's way to your projects, outside the fence | first version |
 | **Installer** | Installs and removes everything | first version |
 
-"First version" means: it works on its own, but isn't joined with the other parts or released yet.
+"First version" means: it is joined with the other parts and passed its tests in a virtual machine or in Windows Sandbox. Nothing is released yet.
 
 **What it will never do:**
 
@@ -94,6 +94,18 @@ by renaming a folder, or through another program.
 | Filter removed | all 28 open again |
 
 There was no crash, with Windows' own driver checker switched on.
+
+### All parts together
+
+Installed with the setup program, with made-up files and apps. 29 checks with the real driver in a virtual machine, 49 more in Windows Sandbox,
+none wrong:
+
+- A listed app can't open a closed file, and its refusal is in the log. The same app opens an allowed file.
+- It reaches the address on its list, and another address is refused. For a program that isn't listed, that other address stays open.
+- "Run in sandbox" starts a program fenced in, or not at all.
+- A fenced app can't talk to the service, so it can't free itself.
+- If the service is ended, the files stay closed, and Windows starts it again.
+- Removing it takes away the driver and the network filter too.
 
 ### The apps
 
@@ -128,6 +140,7 @@ a real PC.
 |---|---|---|
 | **1a** | The filter alone: 28 tries by a test program | done |
 | **1b** | Claude and Codex start behind the filter, nobody signed in | Claude done. Codex: monitor mode done, everything closed still to come |
+| **1c** | All parts together: service, driver, network filter, settings, setup | done |
 | **2** | Both apps signed in, with a made-up project | being prepared |
 | **3** | Where the apps connect | planned, needs the network filter |
 | **4** | Windows 10, a week of normal work, and speed | planned |
@@ -224,6 +237,13 @@ For the rest you decide, because many honest services use another company's serv
 - it uses the `pcbash` command, which does not check who calls it;
 - it runs with administrator rights, because then it can change the rules.
 
+**An app can still connect elsewhere when**
+- it starts another program, such as Git: in its first moment that program can connect before it is filtered. The app's own programs don't have
+  this gap;
+- you run the same program yourself at that time. Then it stays open, so that yours keeps working;
+- the other site shares its address with an allowed one. Windows' filter sees addresses, not names;
+- it puts data into the name that it looks up, or hands it to another program on your PC.
+
 **Siyaji does not**
 - hide hardware details, account names, running programs or open ports;
 - see what an app sends to an address it is allowed to use;
@@ -317,9 +337,12 @@ You need Rust (stable, MSVC), Visual Studio 2022 with the C++ tools, and the Win
 | What | How |
 |---|---|
 | The programs | `cargo build --release` |
-| Their tests | `cargo test --lib` |
+| Their tests | `cargo test --tests` |
+| The settings program | `cargo build --release` and `cargo test` in `settings` |
+| The setup, after the others | `pwsh installer\build.ps1`. The result is `installer\target\release\pcbash-setup.exe` |
 | The driver | Unpack Microsoft's NuGet package `microsoft.windows.wdk.x64` 10.0.26100.6584 into `.wdk\x`, then `pwsh driver\build.ps1`. The result is `driver\target\pcbash.sys`, not signed |
 | The filter's test | `tests\vm\filter.ps1`, **only in a virtual machine with a snapshot** |
+| The test of all parts together | `tests\vm\service.ps1`, in the same virtual machine |
 | A test with a real app | `tests\vm\app.ps1`, in the same virtual machine |
 
 The driver is written in Rust, except `driver\copy.c`: Rust can't catch a bad address inside Windows' kernel. The build compares every
