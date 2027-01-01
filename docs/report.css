@@ -7,7 +7,7 @@
 .legend{list-style:none;padding:0;margin:16px 0;display:flex;flex-wrap:wrap;gap:10px 26px;max-width:none}.legend li{display:flex;gap:9px;align-items:center}
 .key{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;background:var(--app)}.key.agent{border-radius:2px;background:var(--agent)}.key.us{background:var(--panel);border:1.5px solid var(--text)}
 .key.no{width:15px;height:15px;background:linear-gradient(135deg,transparent 43%,var(--no) 43% 57%,transparent 57%);border:2px solid var(--no)}.key.no.agent{border-radius:3px}
-.key.sum{width:auto;height:18px;padding:0 8px;border-radius:9px;color:var(--in);font:600 12px/18px "Segoe UI",system-ui,sans-serif}
+.key.part{border-radius:2px;width:20px;background:repeating-linear-gradient(135deg,var(--raised) 0 3px,var(--cline) 3px 4px);border:1px solid var(--line)}.key.sum{width:auto;height:18px;padding:0 8px;border-radius:9px;color:var(--in);font:600 12px/18px "Segoe UI",system-ui,sans-serif}
 
 .timeline{position:relative;margin:18px 0 10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.timeline.failed{color:var(--soft);min-height:0}
 /* the place of a timeline is kept free while it loads, so that a jump to a section fits */

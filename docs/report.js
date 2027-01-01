@@ -9,7 +9,7 @@
     project: ['The opened project', 'المشروع المفتوح'], others: ['Other projects', 'مشاريع أخرى'], ai: ['Other AI and coding tools', 'أدوات برمجة وذكاء اصطناعي'], browser: ['Browser data', 'بيانات المتصفح'], keys: ['Keys', 'المفاتيح'],
     personal: ['Personal folders', 'المجلدات الشخصية'], net: ['Addresses', 'العناوين'], fact: ['Questions', 'الأسئلة'],
     app: ['the app', 'التطبيق'], agent: ['the agent', 'الوكيل'], refused: ['refused', 'مرفوض'], working: ['The agent works', 'الوكيل يعمل'],
-    monitor: ['Monitor mode: nothing refused', 'وضع المراقبة: لا يُرفض شيء'], closed: ['All closed but one project', 'كل شيء مغلق إلا مشروعًا'], none: ['not recorded yet', 'لم يكن يُسجَّل بعد'], free: ['allowed here, so not written down', 'مسموح هنا، لذلك لا يُكتب'],
+    monitor: ['Monitor mode: nothing refused', 'وضع المراقبة: لا يُرفض شيء'], closed: ['All closed but one project', 'كل شيء مغلق إلا مشروعًا'], list: ['A network list alone: files and questions allowed', 'قائمة شبكة وحدها: الملفات والأسئلة مسموحة'], three: ['All three filters: a list, and one project open', 'المرشّحات الثلاثة: قائمة، ومشروع واحد مفتوح'], off: ['The app was closed', 'كان التطبيق مغلقًا'], none: ['not recorded yet', 'لم يكن يُسجَّل بعد'], free: ['allowed here, so not written down', 'مسموح هنا، لذلك لا يُكتب'],
     inn: ['Zoom in', 'تكبير'], out: ['Zoom out', 'تصغير'], all: ['Whole test', 'الاختبار كله'], prev: ['Step before', 'الخطوة السابقة'], next: ['Next step', 'الخطوة التالية'], jump: ['Jump to a step', 'انتقل إلى خطوة'],
     about: ['about', 'نحو'], close: ['Close', 'إغلاق'], here: ['Zoom in here', 'كبّر هنا'], times: ['times', 'مرة'], changed: ['changed', 'غُيِّر'], moved: ['moved or renamed', 'نُقل أو أُعيدت تسميته'],
     more: ['more. Zoom in to see them.', 'أخرى. كبّر لتراها.'], step: ['Step', 'الخطوة'], start: ['Before the first step', 'قبل الخطوة الأولى'], nothing: ['Nothing of these kinds', 'لا شيء من هذه الأنواع'],
@@ -24,13 +24,20 @@
   const things = n => AR ? `${num(n)} ${n >= 3 && n <= 10 ? 'سجلات' : 'سجلًا'}`.replace(/^1 .*/, 'سجل واحد').replace(/^2 .*/, 'سجلان') : n === 1 ? '1 entry' : `${num(n)} entries`;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
   const button = (text, name, act) => { const b = el('button', '', text); b.type = 'button'; if (name) { b.setAttribute('aria-label', name); b.title = name } b.onclick = act; return b };
-  const ms = t => Date.parse(t + 'Z'), two = n => ('' + n).padStart(2, '0'), clock = (t, sec = true) => { const d = new Date(t); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}${sec ? ':' + two(d.getUTCSeconds()) : ''}` };
+  const two = n => ('' + n).padStart(2, '0'), clockOf = (t, sec = true) => { const d = new Date(t); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}${sec ? ':' + two(d.getUTCSeconds()) : ''}` };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const GROUPS = [['files', ['project', 'others', 'ai', 'browser', 'keys', 'personal']], ['conns', ['net']], ['facts', ['fact']]], FILES = new Set(GROUPS[0][1]);
   const TICKS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].map(s => s * 1000), CLOSEST = 20000, APART = 46;
   const bar = (c, x, y, wide, high, r) => { c.beginPath(); c.roundRect(x, y, wide, high, r) };
 
   function timeline(root, app, names) {
+    // data-states on the page: from when on something else was set than the steps' mode says, as "time state, time state"
+    const states = (root.dataset.states || '').split(',').filter(Boolean).map(s => s.trim().split(' ')).map(([t, mode]) => ({ t: Date.parse(t + 'Z'), mode })).sort((a, b) => a.t - b.t);
+    // a long pause with the app closed is drawn as five minutes: everything below counts in drawn time, and only the clocks turn it back
+    const pauses = []; states.forEach((s, i) => { const n = states[i + 1]; if (s.mode === 'off' && n && n.t - s.t > 1200000) pauses.push({ a: s.t, b: n.t, left: 300000 }) });
+    const drawn = t => { let cut = 0; for (const p of pauses) { if (t >= p.b) cut += p.b - p.a - p.left; else if (t > p.a) return p.a - cut + (t - p.a) * p.left / (p.b - p.a) } return t - cut };
+    const real = t => { for (const p of pauses) { const a = p.a; if (t <= a) return t; if (t < a + p.left) return a + (t - a) * (p.b - a) / p.left; t += p.b - a - p.left } return t };
+    const ms = t => drawn(Date.parse(t + 'Z')), clock = (t, sec) => clockOf(real(t), sec);
     const word = e => { if (e.k === 'fact') return names[e.w] ? names[e.w][AR ? 'ar' : 'en'] : e.w; if (AR && e.k === 'net') for (const n in NAMES) if (e.w.includes(n)) return e.w.replace(', ' + n, '، ' + NAMES[n]).replace(n, NAMES[n]); return e.w };
     const events = app.events.map(e => ({ ...e, a: ms(e.a), b: ms(e.b) })).sort((p, q) => p.a - q.a);
     const steps = app.steps.map((s, i) => ({ ...s, i, a: ms(s.t), b: s.end ? ms(s.end) : 0, text: s[AR ? 'ar' : 'en'] }));
@@ -40,8 +47,8 @@
     const FULL = [first - pad, last + pad]; let [from, to] = FULL, chosen = null, hover = null, step = -1;
     // what was open and allowed, from one change to the next
     // a test may run past midnight: times of another day carry it
-    const date = t => { const d = new Date(t); return AR ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}` : `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}` }, when = (t, sec = true) => (date(t) === date(first) ? '' : date(t) + ' ') + clock(t, sec);
-    const spans = []; { let mode = 'monitor', open = ''; for (const s of steps) if (s.mode || s.open) { mode = s.mode || mode; open = s.open || open; if (spans.length) spans[spans.length - 1].b = s.a; spans.push({ a: spans.length ? s.a : FULL[0], b: FULL[1], mode, open }) } }
+    const date = t => { const d = new Date(real(t)); return AR ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}` : `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}` }, when = (t, sec = true) => (date(t) === date(first) ? '' : date(t) + ' ') + clock(t, sec);
+    const spans = []; { let mode = 'monitor', open = ''; const changes = [...steps, ...states.map(s => ({ a: drawn(s.t), mode: s.mode }))].sort((p, q) => p.a - q.a); for (const s of changes) if (s.mode || s.open) { mode = s.mode || mode; open = s.open || open; if (spans.length) spans[spans.length - 1].b = s.a; spans.push({ a: spans.length ? s.a : FULL[0], b: FULL[1], mode, open }) } }
 
     // the parts around the picture
     root.textContent = '';
@@ -99,10 +106,11 @@
       // the agent at work, and the times
       for (const s of steps) if (s.b && s.b > from && s.a < to) { c.fillStyle = colour.agent; c.globalAlpha = .1; c.fillRect(px(s.a), 26, px(s.b) - px(s.a), high - 38); c.globalAlpha = 1 }
       const every = TICKS.find(t => t / (to - from) * (x1 - x0) >= (every1(to - from) ? 74 : 56)) || TICKS[TICKS.length - 1];
-      for (let t = Math.ceil(from / every) * every; t <= to; t += every) { const x = px(t); c.fillStyle = colour.line; c.fillRect(x, 84, 1, high - 96); const midnight = t % 864e5 === 0; write(midnight ? date(t) : clock(t, every < 60000), clamp(x, x0 + 22, x1 - 22), 74, midnight ? colour.text : colour.soft, 12, midnight ? 600 : 400, 'center') }
+      for (let r = Math.ceil(real(from) / every) * every; r <= real(to); r += every) { if (pauses.some(p => r > p.a && r < p.b)) continue; const t = drawn(r), x = px(t); c.fillStyle = colour.line; c.fillRect(x, 84, 1, high - 96); const midnight = r % 864e5 === 0; write(midnight ? date(t) : clock(t, every < 60000), clamp(x, x0 + 22, x1 - 22), 74, midnight ? colour.text : colour.soft, 12, midnight ? 600 : 400, 'center') }
       // what was allowed
-      for (const s of spans) { const a = Math.max(x0 - 6, px(s.a)), b = Math.min(x1 + 6, px(s.b)); if (b <= a) continue; c.fillStyle = colour.raised; c.fillRect(a, 0, b - a - 1, 22); if (s.mode === 'closed') hatch(a, 0, b - a - 1, 22, colour.cline);
-        const text = cut(w(s.mode) + (s.open ? ' · ' + s.open : ''), b - a - 16, 12, 600); if (text) { c.font = font(12, 600); const tw = c.measureText(text).width; if (s.mode === 'closed') { c.fillStyle = colour.raised; c.fillRect(a + 3, 2, tw + 10, 18) } write(text, a + 8 + (AR ? tw : 0), 11.5, colour.text, 12, 600, AR ? 'right' : 'left') } }
+      for (const s of spans) { const a = Math.max(x0 - 6, px(s.a)), b = Math.min(x1 + 6, px(s.b)); if (b <= a) continue; c.fillStyle = colour.raised; c.fillRect(a, 0, b - a - 1, 22); const shut = s.mode === 'closed' || s.mode === 'three'; if (shut) hatch(a, 0, b - a - 1, 22, colour.cline);
+        if (s.mode === 'off') { c.fillStyle = colour.cline; c.globalAlpha = .28; c.fillRect(a, 0, b - a - 1, high - 12); c.globalAlpha = 1 }
+        const text = cut(w(s.mode) + (s.open && s.mode !== 'off' && s.mode !== 'list' ? ' · ' + s.open : ''), b - a - 16, 12, 600); if (text) { c.font = font(12, 600); const tw = c.measureText(text).width; if (shut) { c.fillStyle = colour.raised; c.fillRect(a + 3, 2, tw + 10, 18) } write(text, a + 8 + (AR ? tw : 0), 11.5, colour.text, 12, 600, AR ? 'right' : 'left') } }
       // our steps: numbers, and words where there is room
       badges = []; for (const s of steps) { const x = px(s.a), l = badges[badges.length - 1]; if (l && x - l.x < (l.to > l.s ? 44 : 27)) { l.to = s.i; l.end = s.a } else badges.push({ x, s: s.i, to: s.i, a: s.a, end: s.a }) }
       badges.forEach((b, i) => { const next = badges[i + 1], s = steps[b.x < x0 ? b.to : b.s]; if (b.x < x0 && (!next || next.x > x0 + 40)) { b.x = x0 + 11; b.s = b.to; b.gone = true } // the step that goes on stays in sight
@@ -116,7 +124,9 @@
         // stretches without a record: before the third filter existed, and the allowed project while all else is closed (the log then has only what was refused)
         const blank = (a, b, text) => { a = Math.max(x0 - 6, a); b = Math.min(x1 + 6, b); if (b <= a) return; const top = r.top - 1, h = r.lanes * 24 + 2; c.fillStyle = colour.raised; c.fillRect(a, top, b - a, h); hatch(a, top, b - a, h, colour.line); const t = cut(text, b - a - 14, 12.5); if (t) { c.font = font(12.5); const tw = c.measureText(t).width; c.fillStyle = colour.raised; c.fillRect((AR ? b - 8 - tw : a + 8) - 4, top + h / 2 - 9, tw + 8, 18); write(t, AR ? b - 8 : a + 8, top + h / 2, colour.soft, 12.5, 400, AR ? 'right' : 'left') } };
         if (r.k === 'fact' && factsFrom > from) blank(x0 - 6, px(factsFrom), w('none'));
-        if (r.k === 'project') for (const s of spans) if (s.mode === 'closed') blank(px(s.a), px(s.b), w('free')) }
+        if (r.k === 'project') for (const s of spans) if (s.mode === 'closed' || s.mode === 'three') blank(px(s.a), px(s.b), w('free'));
+        if (FILES.has(r.k)) for (const s of spans) if (s.mode === 'list') blank(px(s.a), px(s.b), r.k === 'project' ? w('free') : '');
+        if (r.k === 'net') for (const s of spans) if (s.mode === 'list' || s.mode === 'three') blank(px(s.a), px(s.b), '') }
       c.fillStyle = colour.panel; for (const m of marks) if (m.a <= to && m.end >= from - 60000) drawMark(m); else m.box = null;
       c.restore();
       // the names
