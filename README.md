@@ -5,6 +5,10 @@
 pcbash puts a fence around an app. The app opens only what you allow. Everything else is refused and written to a log that stays on your
 PC. It works for any Windows app; Claude and Codex are the reason it was made.
 
+[![An AI app inside a fence: the project is open to it, documents, photos, keys and other drives are closed](docs/pictures/share.png)](https://alihkhawaher.github.io/pcbash/)
+
+**[See it explained, with a live animation](https://alihkhawaher.github.io/pcbash/)**
+
 > [!WARNING]
 > **Early development, not usable yet.** The file filter works in a virtual machine. Don't install it on a PC you need.
 
@@ -12,7 +16,7 @@ PC. It works for any Windows app; Claude and Codex are the reason it was made.
 > **It reduces the risk. It is not full protection.** See [Limits](#limits).
 
 **On this page:** [The problem](#the-problem) · [Protections](#protections) · [Test report: Claude and Codex](#test-report-claude-and-codex) ·
-[How it works](#how-it-works) · [Limits](#limits) · [Install](#install) · [Build and test](#build-and-test) · [Sources](#sources)
+[Test plan](#test-plan) · [How it works](#how-it-works) · [Limits](#limits) · [Install](#install) · [Build and test](#build-and-test) · [Sources](#sources)
 
 ## The problem
 
@@ -98,8 +102,72 @@ There was no crash, with Windows' own driver checker switched on.
 
 ### Not tested yet
 
-Using the apps after signing in, Windows 10, long use, and speed. Three AI models reviewed the driver, and the faults that were confirmed are fixed or listed
+The [test plan](#test-plan) says what comes next. Three AI models reviewed the driver, and the faults that were confirmed are fixed or listed
 under [Limits](#limits). No person has reviewed it.
+
+## Test plan
+
+Everything runs in a Windows 11 virtual machine with made-up files. A snapshot is taken before and put back after. The driver has never run on
+a real PC.
+
+| Stage | What | State |
+|---|---|---|
+| **1a** | The filter alone: 28 tries by a test program | done |
+| **1b** | Claude and Codex start behind the filter, nobody signed in | Claude done, Codex running |
+| **2** | Both apps signed in, with a made-up project | being prepared |
+| **3** | Where the apps connect | planned, needs the network filter |
+| **4** | Windows 10, a week of normal work, and speed | planned |
+
+### Stage 1: does the filter hold?
+
+Each try runs four times: without rules, with rules, in monitor mode, and after the filter is removed.
+
+- **Pass:** without rules every try opens; with rules every secret is refused and every allowed folder opens; afterwards all open again.
+- **A refusal counts only if the same try opens without the filter.** Otherwise it could fail for another reason.
+- Windows' Driver Verifier is on. It stops the PC on purpose when a driver makes a mistake. **Pass:** no stop.
+- Then each app runs in monitor mode, and again with everything closed except its own folders, Windows and Program Files. **Pass:** its
+  window opens and can be used.
+
+### Stage 2: what do the apps do when you work with them?
+
+A person signs in to both apps in the virtual machine. The filter is in **monitor mode**: it refuses nothing and writes down every request with its
+time.
+
+| Step | What we do | What we look for |
+|---|---|---|
+| 1 | Start the app, signed in, and leave it alone for 5 minutes | What does it ask for when nobody asks anything? |
+| 2 | Open the made-up project, type nothing, wait 2 minutes | Does it go through the project by itself? All of it? |
+| 3 | Ask for one small change in one file | Which other files does it ask for? |
+| 4 | Leave it alone for 5 minutes, then close the project | Does it go on? |
+| 5 | Repeat steps 1 to 4 with everything closed except the project | Does it still work? What was refused? |
+| 6 | Repeat with analytics and training switched off in the app | Does anything change? |
+
+**The made-up files.** Every one has its own name and text, so a request can't be mixed up with anything else:
+
+- **in the project:** code, a changed file that is not committed, a new file Git doesn't know yet, a file that `.gitignore` leaves out, and a `.env`
+  with a made-up password;
+- **beside it:** a second project that is never opened;
+- **outside:** Documents, Desktop, Downloads, Pictures, `.ssh`, `.aws`, and a browser profile.
+
+**How we read the log**
+
+| Request | We call it |
+|---|---|
+| The app's own folders, Windows, the file you asked about | expected |
+| Other files of the open project | normal for an agent; we count them |
+| `.env`, ignored files, the second project, personal folders, keys, browser data | worth a look |
+
+Each app is compared with a **control**: the same steps in the same project with Notepad and Git alone.
+
+### What these tests can't show
+
+- The log shows that an app **asked to open** a file, not that it read all of it, kept it or sent it. Stage 3 will show where it connects, but
+  not what is inside: that is encrypted, and pcbash doesn't open it.
+- An app can behave differently in a virtual machine, for another account, or after an update. The results are for the versions named in the
+  [report](#test-report-claude-and-codex).
+- An agent reads files because it was asked to work. That alone is nothing bad.
+
+The results go into the report as they are, also when an app does nothing unusual.
 
 ## How it works
 
