@@ -194,8 +194,11 @@
     new ResizeObserver(() => { if (box.clientWidth) { layout(); forZoom = 0; draw() } }).observe(box);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { layout(); forZoom = 0; draw() }) }
 
+  let moved = false; for (const e of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true }, { once: true, passive: true });
   fetch('report.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
     for (const root of places) { const app = d.apps[root.dataset.app]; if (!app) { root.closest('section, .asked')?.setAttribute('hidden', ''); continue } if (d['made-up']) root.before(el('p', 'made-up', w('made'))); timeline(root, app, d.facts || {}) }
     for (const e of document.querySelectorAll('[data-asked]')) { const a = d.apps[e.dataset.asked]; if (a) { e.hidden = false; for (const n of e.querySelectorAll('[data-n]')) n.textContent = num(a[n.dataset.n] || 0) } }
+    // the pictures push the page down, so a link to a section is followed again, unless the reader has moved on
+    const aim = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (aim && !moved) requestAnimationFrame(() => requestAnimationFrame(() => aim.scrollIntoView({ behavior: 'instant' })));
   }).catch(() => places.forEach(p => { p.textContent = w('fail'); p.classList.add('failed') }));
 })();
