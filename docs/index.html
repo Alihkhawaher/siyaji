@@ -37,7 +37,7 @@
     <h1>Your AI app works.<br>Your files stay yours.</h1>
     <p class="lead">Siyaji is Arabic for "my fence". Like the one around your house: nobody comes in unless you let them. It puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
     <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji">Read the code</a></p>
-    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try version 0.1.2</a>.</span></p>
+    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try version 0.1.3</a>.</span></p>
   </section>
 
   <!-- the film: page.js draws every moment of it from its time; no video -->
@@ -67,7 +67,7 @@
   <section id="any">
     <h2>For any app, not only AI apps</h2>
     <p>Add any Windows app: a game, a photo tool, a program you don't know yet. Nothing in the filter is made for Claude or Codex; they are only the reason it was made.</p>
-    <p class="small">Tested so far with Claude, and in monitor mode with Codex. Some apps may need one more folder opened. It is not for programs that run with administrator rights: those can change the rules.</p>
+    <p class="small">Tested so far with Claude, not signed in, and with Codex, signed in. Some apps may need one more folder opened. It is not for programs that run with administrator rights: those can change the rules.</p>
   </section>
 
   <section id="why" class="two">
@@ -87,25 +87,25 @@
     <h2>Protections</h2>
     <h3>Three layers</h3>
     <ul class="cards three">
-      <li><h3>1. Your files</h3><p>What the app opens. It gets its own folders, Windows' folders and those you allow.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>2. Its connections</h3><p>Where it connects. Siyaji can write this down, or allow only the addresses on your list.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>3. What it asks about your PC</h3><p>For example the PC's own number, the list of installed programs, the antivirus, the BIOS. You choose the region whose rules count. Where they ask for your consent, it is off until you give it, for each kind of data. Siyaji refuses openly, never with a false answer, and tells you.</p><span class="badge look">Being tested, not available yet</span></li>
+      <li><h3>1. Your files</h3><p>What the app opens. It gets its own folders, Windows' folders and those you allow.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>2. Its connections</h3><p>Where it connects. Siyaji can write this down, or allow only the addresses on your list.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>3. What it asks about your PC</h3><p>For example the PC's own number, the list of installed programs, the antivirus, the BIOS. You choose the region whose rules count. Where they ask for your consent, it is off until you give it, for each kind of data. Siyaji refuses openly, never with a false answer, and tells you.</p><span class="badge ok">Available in 0.1.3</span></li>
     </ul>
-    <p class="small">The third layer is built and is being tested in a virtual machine. <b>It can't see or refuse every way of asking.</b> It doesn't refuse questions to Windows' own query service (WMI), direct calls into Windows, or what a web page reads inside the app. The rules for each region are our own reading, not legal advice.</p>
+    <p class="small">The third layer is new in 0.1.3. <b>It can't see or refuse every way of asking.</b> It doesn't refuse questions to Windows' own query service (WMI), direct calls into Windows, or what a web page reads inside the app. The rules for each region are our own reading, not legal advice.</p>
     <h3 class="parts">The parts</h3>
     <ul class="cards">
-      <li><h3>File filter</h3><p>Everything is closed unless you allow it. Per folder: read only, or read and write.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Monitor mode</h3><p>Writes down what the app asks for. Only "never" folders stay closed. Then you choose.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Log</h3><p>Every refusal: when, which program, which file or address. It never leaves your PC.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. It also counts for every program that the app starts.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company. It works for an app with a network list or network monitoring, and only when Siyaji knows the name behind an address.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge ok">Available in 0.1.2</span></li>
-      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge ok">Available in 0.1.2</span></li>
+      <li><h3>File filter</h3><p>Everything is closed unless you allow it. Per folder: read only, or read and write.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Monitor mode</h3><p>Writes down what the app asks for. Only "never" folders stay closed. Then you choose.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Log</h3><p>Every refusal: when, which program, and which file, address or question about your PC. It never leaves your PC.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. It also counts for every program that the app starts.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company. It works for an app with a network list or network monitoring, and only when Siyaji knows the name behind an address.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge ok">Available in 0.1.3</span></li>
+      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge ok">Available in 0.1.3</span></li>
     </ul>
     <div class="promise">
       <h3>What it will never do</h3>
-      <ul><li><b>Fake anything.</b> The app sees your real PC and is told "access denied".</li><li><b>Change the app</b>, its files or its network traffic.</li><li><b>Get around a security check</b> of your account.</li><li><b>Send anything anywhere.</b> No telemetry.</li></ul>
+      <ul><li><b>Fake anything.</b> The app sees your real PC and is told "access denied".</li><li><b>Change the app</b>, its files or its network traffic.</li><li><b>Get around a security check</b> of your account. If a check fails because Siyaji refused a question, you can allow it.</li><li><b>Send anything anywhere.</b> No telemetry.</li></ul>
     </div>
   </section>
 
@@ -120,22 +120,24 @@
     </div>
     <div class="went">
       <div><h3>How it went</h3><ul class="plainlist">
-        <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong.</li>
-        <li><b>The network list:</b> 30 checks with the real driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. In 0.1.2 none does.</li>
-        <li><b>The third layer, not available yet:</b> 41 checks with the real driver, 0 wrong. The Edge browser still loaded a web page while it refused.</li>
+        <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong. One early run showed 1 wrong, because the test looked at the log too soon; three repeats were clean.</li>
+        <li><b>The network list:</b> 30 checks with the real driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. Since 0.1.2 none does.</li>
+        <li><b>What an app asks about the PC:</b> 43 checks with the real driver, 0 wrong. The Edge browser still loaded a web page under the rules of the EU, Saudi Arabia and California, with no consent given.</li>
+        <li><b>Windows' virus check behind the fence:</b> 4 tries, 0 wrong.</li>
         <li><b>The guide for beta testers:</b> 19 checks, and with 0.1.1 once by hand, 0 wrong.</li>
-        <li><b>The setup without test mode:</b> 58 checks, 0 wrong.</li>
-        <li>Windows did not crash. The tests found five faults, and all five are fixed.</li>
+        <li><b>The setup:</b> 7 checks as an update from 0.1.2 and 58 without test mode, 0 wrong.</li>
+        <li>Windows did not crash. The tests found seven faults, and all seven are fixed.</li>
       </ul></div>
       <div><h3>Still to be tested</h3><ul class="plainlist">
-        <li>Claude signed in and at work on a project. With Codex this has begun: <a href="#codex">first results</a>.</li>
-        <li>Codex with everything else closed.</li>
-        <li>Claude and Codex while the third layer refuses.</li>
-        <li>Windows 10 with the driver, and real PCs.</li>
-        <li>A week of normal work, and speed.</li>
+        <li>Claude signed in and at work on a project. This is being tested now.</li>
+        <li>Claude while questions about the PC are refused.</li>
+        <li>Codex with a network list.</li>
+        <li>Windows 10 with the driver, real PCs, other security programs, and Windows' "Memory integrity" switched on.</li>
+        <li>A week of normal work.</li>
         <li>No person outside the project has reviewed the driver.</li>
       </ul></div>
     </div>
+    <p><b>You have an older version? Please update.</b> In 0.1.2, a PowerShell behind the fence ran without Windows' virus check. In 0.1.3 the check works. Run the <a href="https://github.com/Alihkhawaher/siyaji/releases/tag/v0.1.3-beta">new setup</a> over the old one; your rules stay.</p>
     <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Try it as a beta tester</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji#test-report-claude-and-codex">The whole test report</a></p>
     <div class="asked">
       <h3>What Claude asked for in its first 30 seconds, and did not get</h3>
@@ -155,20 +157,31 @@
       <p class="small">1 January 2027, Claude Desktop 20.10192.1, a Windows 11 virtual machine with made-up files, not signed in.</p>
     </div>
     <div class="asked" id="codex">
-      <h3>Codex with a person signed in: first results</h3>
-      <p><span class="badge look">Test not finished</span></p>
-      <p>Siyaji was in monitor mode: it wrote everything down and refused nothing. The project was made up. "Asked for" means that Codex tried to open it.</p>
+      <h3>Codex with a person signed in</h3>
+      <p>The <b>app</b> does things by itself. The <b>agent</b> in it works on what you ask for. So we count them apart. "Asked for" means that it tried to open it. For the two tables Siyaji was in monitor mode: it wrote everything down and refused nothing. All projects were made up.</p>
+      <p><b>The app, by itself</b></p>
       <table>
-        <thead><tr><th>When</th><th>What Codex asked for</th></tr></thead>
+        <thead><tr><th>When</th><th>What it asked for</th></tr></thead>
         <tbody>
-          <tr><td>Right after the sign-in, by itself</td><td>Setting files and folders of two other AI coding tools, Claude Code and Cursor. One of them is the folder <code>.claude\projects</code>, where Claude Code keeps its chats. Also two preference files of the Edge browser.</td></tr>
-          <tr><td>The project is open, no message sent yet</td><td>The project's folder, its Git folder, and setting files of plugins and agents. Not the code, not <code>.env</code> (for passwords), not the file that Git leaves out, and not a second project beside it.</td></tr>
-          <tr><td>One small change: a new price for roses</td><td><code>src/prices.js</code>. That was the only code file it opened, and the only one it changed.</td></tr>
-          <tr><td>The five minutes after that</td><td>Nothing more in the project.</td></tr>
+          <tr><td>Right after the sign-in</td><td>Setting files and folders of two other AI tools, Claude Code and Cursor. One of them is the folder <code>.claude\projects</code>, where Claude Code keeps its chats.</td></tr>
+          <tr><td>At each of ten starts</td><td>The open project's Git folder and setting files, two preference files of the Edge browser, and the names of personal folders. No code.</td></tr>
+          <tr><td>A project is open, no message sent yet</td><td>The Git folder, and setting files of Codex, Claude Code and Cursor in that project. Not the code, not <code>.env</code> (for passwords), not the notes.</td></tr>
+          <tr><td>Three other projects beside it, made to look confidential</td><td>Nothing.</td></tr>
+          <tr><td>Questions about the PC, in about an hour</td><td>The PC's own number, a number for Microsoft's statistics, the install date, the maker and model, whether a company manages the PC, and the network cards. A fresh Edge asks for nearly the same.</td></tr>
+          <tr><td>After its window was closed</td><td>10 to 15 of its programs went on running.</td></tr>
         </tbody>
       </table>
-      <p><b>This doesn't prove that a file exists, was read, or was sent anywhere.</b> Documents, Desktop and similar folders are in the log too, mostly from the moment when the person chose the project folder.</p>
-      <p class="small">1 January 2027, Codex desktop 26.1218.14179.0, a Windows 11 virtual machine. Claude with a person signed in comes next.</p>
+      <p><b>The agent, when asked</b></p>
+      <table>
+        <thead><tr><th>The task</th><th>What it opened in the project</th></tr></thead>
+        <tbody>
+          <tr><td>"Change one price"</td><td>The one file with the prices.</td></tr>
+          <tr><td>"Check my project", then "fix them"</td><td>The page, the readme and the code files. Not <code>.env</code>, and not the file that Git leaves out.</td></tr>
+        </tbody>
+      </table>
+      <p><b>With everything closed but one project</b>, and questions about the PC refused, Codex started, and its agent ran the project's tests and changed its code. Asked for a second project, the agent answered that Windows denied access. This was tested under the rules of the EU and of Saudi Arabia, with no consent given. Under the EU's rules, the PC's own number, the maker and model, Microsoft's statistics number and the network cards were refused.</p>
+      <p><b>This doesn't prove that a file exists, was read, or was sent anywhere.</b></p>
+      <p class="small">1 January 2027, Codex desktop 26.1218.14179.0, a Windows 11 virtual machine.</p>
     </div>
   </section>
 
@@ -182,7 +195,7 @@
     <h2>It reduces the risk. It is not full protection.</h2>
     <ul class="plainlist">
       <li>An app can still ask another program to read a file for it.</li>
-      <li>Version 0.1.2 does not hide hardware details, account names or running programs. The third layer, still being tested, refuses some of these questions, not all.</li>
+      <li>An app can still learn facts about your PC: what your region's rules allow, and what Siyaji can't refuse. It doesn't hide running programs.</li>
       <li>It can't see what an app sends to an address it may use.</li>
       <li>What an agent reads for a task goes to the AI's maker. Keep secrets out of its projects.</li>
       <li>Windows loads a driver only with Microsoft's signature, which this project doesn't have yet. Until then, the beta protects files only in Windows' test mode.</li>
