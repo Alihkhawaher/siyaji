@@ -18,9 +18,12 @@ pub struct Line {
     pub command: bool,
     /// not a request: a run of "Run in sandbox" started or ended
     pub run: bool,
+    /// a telling fact about this PC
+    pub fact: bool,
     pub what: String,
-    /// path, address or command
+    /// path, address or command; of a fact its short name
     pub target: String,
+    /// of a fact: the key or program through which it was asked for
     pub address: String,
     pub leads_to: Option<String>,
     pub refused: bool,
@@ -31,14 +34,9 @@ impl Line {
     pub fn parse(v: &Value) -> Option<Line> {
         let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
         // what later versions add is skipped
-        let (net, command, run) = match v["part"].as_str()? {
-            "file" => (false, false, false),
-            "network" => (true, false, false),
-            "command" => (false, true, false),
-            "run" => (false, false, true),
-            _ => return None,
-        };
-        let target = if command { s("command") } else if !net { s("path") } else if s("host").is_empty() { s("address") } else { s("host") };
+        let part = v["part"].as_str().filter(|p| ["file", "network", "command", "run", "fact"].contains(p))?;
+        let (net, command, run, fact) = (part == "network", part == "command", part == "run", part == "fact");
+        let target = if fact { s("fact") } else if command { s("command") } else if !net { s("path") } else if s("host").is_empty() { s("address") } else { s("host") };
         Some(Line {
             n: v["n"].as_u64()?,
             time: DateTime::parse_from_rfc3339(v["time"].as_str()?).ok()?.timestamp(),
@@ -47,9 +45,10 @@ impl Line {
             net,
             command,
             run,
+            fact,
             what: s("what"),
             target,
-            address: s("address"),
+            address: if fact { s("path") } else { s("address") },
             leads_to: v["leads-to"].as_str().filter(|x| !x.is_empty()).map(String::from),
             refused: v["refused"] != false,
             times: v["times"].as_u64().unwrap_or(1).max(1),
@@ -67,6 +66,7 @@ pub struct Row {
     pub name: String,
     pub net: bool,
     pub run: bool,
+    pub fact: bool,
     pub what: String,
     pub place: Place,
     pub refused: bool,
@@ -106,19 +106,20 @@ pub fn rows(lines: &[Line], env: &Env, updated: &HashMap<u64, i64>) -> Vec<Row> 
     let mut before: HashSet<u64> = HashSet::new();
     let mut minute: HashMap<(u64, i64), HashSet<&str>> = HashMap::new();
     for l in lines {
-        let place = known.entry((l.app, &l.target)).or_insert_with(|| if l.net || l.command || l.run { Place::address(&l.target) } else { env.place(&l.target, &l.name) });
+        let place = known.entry((l.app, &l.target)).or_insert_with(|| if l.net || l.command || l.run || l.fact { Place::address(&l.target) } else { env.place(&l.target, &l.name) });
         let key = place.path.to_lowercase();
         if updated.get(&l.app).is_some_and(|u| l.time < *u) {
             before.insert(l.app);
         }
         let start = *first.entry((l.app, key.clone())).or_insert(l.time);
-        if !l.net && !l.run && place.group < 5 && env.in_user(&l.target) {
+        if !l.net && !l.run && !l.fact && place.group < 5 && env.in_user(&l.target) {
             minute.entry((l.app, l.time / 60)).or_default().insert(l.target.rsplit_once('\\').map_or("", |x| x.0));
         }
         let many = minute.get(&(l.app, l.time / 60)).is_some_and(|s| s.len() >= 50);
         let new = updated.get(&l.app).is_some_and(|u| before.contains(&l.app) && start >= *u && start < u + 7 * 86400);
-        let worth = if l.command || l.run { None } else { Worth::of(l, place, new, many) };
+        let worth = if l.command || l.run || l.fact { None } else { Worth::of(l, place, new, many) };
         let what: &str = &l.what;
+        let path = if l.fact { &l.address } else { &l.target };
         match at.get(&(l.app, key.clone(), day(l.time), l.net, l.refused, what)) {
             Some(&i) => {
                 let r = &mut out[i];
@@ -127,15 +128,15 @@ pub fn rows(lines: &[Line], env: &Env, updated: &HashMap<u64, i64>) -> Vec<Row> 
                     (Some(a), Some(b)) => Some(a.min(b)),
                     (a, b) => a.or(b),
                 };
-                if r.paths.len() < PATHS && !r.paths.contains(&l.target) {
-                    r.paths.push(l.target.clone());
+                if r.paths.len() < PATHS && !r.paths.contains(path) {
+                    r.paths.push(path.clone());
                 }
             }
             None => {
                 // each row is for one day, so the same place can stand there again
                 at.insert((l.app, key, day(l.time), l.net, l.refused, what), out.len());
-                out.push(Row { n: l.n, time: l.time, app: l.app, name: l.name.clone(), net: l.net, run: l.run, what: l.what.clone(), place: place.clone(),
-                    refused: l.refused, times: l.times, worth, seen: false, leads_to: l.leads_to.clone(), address: l.address.clone(), paths: vec![l.target.clone()] });
+                out.push(Row { n: l.n, time: l.time, app: l.app, name: l.name.clone(), net: l.net, run: l.run, fact: l.fact, what: l.what.clone(), place: place.clone(),
+                    refused: l.refused, times: l.times, worth, seen: false, leads_to: l.leads_to.clone(), address: l.address.clone(), paths: vec![path.clone()] });
             }
         }
     }
@@ -187,6 +188,7 @@ pub fn did(what: &str) -> &'static str {
         "move" => t("did-move"),
         "connect" => t("did-connect"),
         "run" => t("did-run"),
+        "asked" => t("did-fact"),
         "started" => t("run-started"),
         "ended" => t("run-ended"),
         _ => t("did-unknown"),
@@ -199,6 +201,7 @@ pub enum Tab {
     Worth,
     Files,
     Network,
+    Facts,
 }
 
 pub struct Filter {
@@ -215,8 +218,9 @@ impl Filter {
         (match self.tab {
             Tab::All => true,
             Tab::Worth => r.worth.is_some() && !r.seen,
-            Tab::Files => !r.net && !r.run,
+            Tab::Files => !r.net && !r.run && !r.fact,
             Tab::Network => r.net,
+            Tab::Facts => r.fact,
         }) && self.app.is_none_or(|a| a == r.app)
             && (self.days == 0 || day(now) - day(r.time) < self.days)
             && (s.is_empty() || [&r.place.name, &r.place.path, &r.name].iter().any(|x| x.to_lowercase().contains(&s))
@@ -241,7 +245,7 @@ mod tests {
     use super::*;
 
     fn line(n: u64, time: i64, path: &str) -> Line {
-        Line { n, time, app: 1, name: "Claude".into(), net: false, command: false, run: false, what: "read".into(), target: path.into(), address: String::new(), leads_to: None, refused: true, times: 1 }
+        Line { n, time, app: 1, name: "Claude".into(), net: false, command: false, run: false, fact: false, what: "read".into(), target: path.into(), address: String::new(), leads_to: None, refused: true, times: 1 }
     }
     const T: i64 = 1_800_000_000;
 
@@ -263,6 +267,19 @@ mod tests {
             assert_eq!(r.iter().filter(|x| Filter { tab, app: None, days: 0, search: String::new() }.fits(x, T)).count(), n);
         }
         assert!(crate::places::asked(l.iter(), &Env::demo(), &[]).is_empty());
+    }
+
+    #[test]
+    fn a_fact_is_one_row_a_day() {
+        let v = |n: u64, path: &str, refused: bool| serde_json::json!({ "n": n, "time": "2027-01-01T03:41:00Z", "app": 1, "name": "Claude", "part": "fact", "fact": "bios", "what": "asked", "path": path, "refused": refused, "times": 2 });
+        let l: Vec<Line> = [v(1, "HKLM\\A", true), v(2, "HKLM\\B", true), v(3, "HKLM\\A", false)].iter().map(|v| Line::parse(v).unwrap()).collect();
+        let r = rows(&l, &Env::demo(), &HashMap::new());
+        assert_eq!(r.iter().map(|x| (x.refused, x.times, x.place.path.as_str(), x.paths.len())).collect::<Vec<_>>(), [(false, 2, "bios", 1), (true, 4, "bios", 2)]);
+        for (tab, n) in [(Tab::All, 2), (Tab::Facts, 2), (Tab::Files, 0), (Tab::Network, 0), (Tab::Worth, 0)] {
+            assert_eq!(r.iter().filter(|x| Filter { tab, app: None, days: 0, search: String::new() }.fits(x, T)).count(), n, "{tab:?}");
+        }
+        assert!(crate::places::asked(l.iter(), &Env::demo(), &[]).is_empty(), "no folder to open");
+        assert!(export(&r.iter().collect::<Vec<_>>()).contains("HKLM\\B"));
     }
 
     #[test]

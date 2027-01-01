@@ -91,6 +91,7 @@ pub fn place(s: &str) -> &str {
 /// The text with its `{places}` filled in.
 pub fn f(name: &str, fill: &[(&str, &str)]) -> String {
     let mut s = t(name).to_string();
+    debug_assert!(s.split('{').skip(1).all(|x| fill.iter().any(|(k, _)| x.split('}').next() == Some(*k))), "{name}: a place stays empty");
     for (k, v) in fill {
         // in "{app}: {n}" the number would belong to the Latin name before it, and stand on its wrong side: an invisible mark parts them
         let mark = rtl() && v.ends_with(|c: char| c.is_ascii_alphanumeric()) && v.contains(|c: char| c.is_ascii_alphabetic());

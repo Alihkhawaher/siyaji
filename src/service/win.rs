@@ -8,13 +8,14 @@ use std::sync::Arc;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW};
 use windows_sys::Win32::Security::*;
-use windows_sys::Win32::Storage::FileSystem::{CreateDirectoryW, CreateFileW, FlushFileBuffers, ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, OPEN_EXISTING, PIPE_ACCESS_DUPLEX};
+use windows_sys::Win32::Storage::FileSystem::{CreateDirectoryW, CreateFileW, FlushFileBuffers, GetDriveTypeW, ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, OPEN_EXISTING, PIPE_ACCESS_DUPLEX};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
 use windows_sys::Win32::System::JobObjects::*;
 use windows_sys::Win32::System::Pipes::*;
 use windows_sys::Win32::System::ProcessStatus::K32EnumProcesses;
 use windows_sys::Win32::System::RemoteDesktop::*;
+use windows_sys::Win32::System::Registry::{RegEnumKeyExW, RegGetValueW, HKEY_USERS, RRF_RT_REG_SZ};
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::System::IO::{GetOverlappedResult, OVERLAPPED};
 
@@ -390,6 +391,33 @@ pub fn signed_in() -> Vec<Env> {
     all
 }
 
+/// Is this folder on a network drive? %NAME% folders are the user's own.
+pub fn on_the_network(path: &str) -> bool {
+    path.as_bytes().get(1) == Some(&b':') && unsafe { GetDriveTypeW(wide(&format!("{}\\", &path[..2])).as_ptr()) } == 4
+}
+
+/// The two letters of the country that the signed-in person has set in Windows; "" if nobody is, or it can't be read.
+pub fn country() -> String {
+    unsafe {
+        for i in 0.. {
+            let (mut b, mut n) = ([0u16; 256], 256);
+            if RegEnumKeyExW(HKEY_USERS, i, b.as_mut_ptr(), &mut n, null(), null_mut(), null_mut(), null_mut()) != 0 {
+                break;
+            }
+            let sid = String::from_utf16_lossy(&b[..n as usize]);
+            if !sid.starts_with("S-1-5-21-") || sid.ends_with("_Classes") {
+                continue;
+            }
+            let (mut v, mut size) = ([0u16; 16], 32);
+            let key = wide(&format!("{sid}\\Control Panel\\International\\Geo"));
+            if RegGetValueW(HKEY_USERS, key.as_ptr(), wide("Name").as_ptr(), RRF_RT_REG_SZ, null_mut(), v.as_mut_ptr().cast(), &mut size) == 0 {
+                return String::from_utf16_lossy(&v[..v.iter().position(|c| *c == 0).unwrap_or(0)]);
+            }
+        }
+    }
+    String::new()
+}
+
 // ---------------------------------------------------------------- programs
 
 pub fn program_of(pid: u32) -> Option<String> {
@@ -458,6 +486,15 @@ impl Job {
         unsafe {
             let mut i: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = zeroed();
             QueryInformationJobObject(self.0 .0, JobObjectBasicAccountingInformation, (&mut i as *mut JOBOBJECT_BASIC_ACCOUNTING_INFORMATION).cast(), size_of_val(&i) as u32, null_mut()) != 0 && i.ActiveProcesses == 0
+        }
+    }
+    /// Also this program, and everything it starts.
+    pub fn add(&self, pid: u32) {
+        unsafe {
+            let h = Handle(OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid));
+            if !h.0.is_null() {
+                AssignProcessToJobObject(self.0 .0, h.0);
+            }
         }
     }
     pub fn stop(&self) {

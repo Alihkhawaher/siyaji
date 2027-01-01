@@ -1,0 +1,115 @@
+{
+  "about": "What can tell a PC or a person apart, or says what else is on the PC. Each point counts once per app, for the app's whole life. 'check': Claude Desktop's removed device check of December 2026 asked for it (public analysis by LiteLoaderCC, asks.txt). 'sift': Sift's web script reads the same kind of fact inside a page, where FenceSense can't see it. 'match': / stands for \\, * for anything, ~ for the user's folder; reg = a registry value (KEY > VALUE) or key, wmi, file, start = a program started, program = another program opened. 'direct': Windows also tells it through a direct call that no driver like ours can refuse. 'never': lookups that only look like one of the points. The other names under Windows Defender are asked for by its virus check inside every PowerShell: never put them in here, refusing them could switch that check off. 'common': Windows' own libraries ask for it in nearly every app (measured), so it is shown but not counted. 'except': apps whose own thing it is.",
+  "never": ["reg:HKLM/SYSTEM/*/Services/*/Performance", "reg:HKLM/SYSTEM/*/Services/*/Performance > *"],
+  "groups": {
+    "basic": "Basic facts for showing and running the app",
+    "id": "Numbers that stay the same: this PC, recognised again",
+    "print": "Hardware details that together work like a fingerprint",
+    "security": "Security settings, and whether it is a virtual machine",
+    "account": "Who uses the PC, and whose PC it is",
+    "network": "The network around the PC",
+    "programs": "Other programs on the PC, and their settings",
+    "personal": "Your files, keys and browser data"
+  },
+  "groups-ar": {
+    "basic": "معلومات أساسية لعرض التطبيق وتشغيله",
+    "id": "أرقام ثابتة تميّز هذا الجهاز",
+    "print": "تفاصيل العتاد التي تعمل معًا كالبصمة",
+    "security": "إعدادات الأمان، وهل الجهاز وهمي",
+    "account": "من يستخدم الجهاز ولمن هو",
+    "network": "الشبكة حول الجهاز",
+    "programs": "البرامج الأخرى على الجهاز وإعداداتها",
+    "personal": "ملفاتك ومفاتيحك وبيانات متصفحك"
+  },
+  "law": {
+    "about": "Our own reading of the law on 1 January 2027, not legal advice: docs/COLLECTION-THRESHOLD.md. In the order of the groups above. ok: fine without asking; tell: fine if the user is clearly told; ask: needs consent, or must be strictly necessary; no: hard to justify even then.",
+    "EU": "ok ask ask ask ask ask no no",
+    "UK": "ok tell tell tell ask ask ask no",
+    "California": "ok tell tell tell tell tell ask no",
+    "Saudi Arabia": "ok tell tell tell ask ask ask no",
+    "UAE": "ok ask ask ask ask ask ask no",
+    "Brazil": "ok tell tell tell ask ask ask no",
+    "India": "ok ask ask ask ask ask ask no",
+    "China": "tell ask ask ask ask ask ask no"
+  },
+  "countries": {
+    "about": "Windows' two letters for a region -> whose rules count, until the user chooses. Not here: the strictest of all.",
+    "EU": "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO",
+    "UK": "GB", "California": "US", "Saudi Arabia": "SA", "UAE": "AE", "Brazil": "BR", "India": "IN", "China": "CN"
+  },
+  "levels": {
+    "about": "How many counted facts in an app's whole life. Measured on 1 January 2027: Calculator, Notepad, Paint and curl 0, a fresh Edge 7. The device check of December 2026 asked for 33 that can be seen here; 15 is more than any ordinary program measured, and less than half of that.",
+    "noticeable": 4,
+    "fingerprint": 15
+  },
+  "points": [
+    {"id": "windows-version", "direct": true, "group": "basic", "sift": true, "check": true, "name": "Windows version and edition", "ar": "إصدار ويندوز ونوعه", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > Current*", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > EditionID", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > UBR", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > BuildLab*", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > ProductName", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > DisplayVersion", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > InstallationType", "wmi:*Win32_OperatingSystem*"]},
+    {"id": "language-region", "group": "basic", "sift": true, "check": true, "name": "Language and region", "ar": "اللغة والمنطقة", "match": ["reg:HKCU/Control Panel/International*", "reg:HKLM/SYSTEM/*/Control/Nls/*", "reg:HKLM/SYSTEM/*/Control/MUI/UILanguages*"]},
+    {"id": "time-zone", "group": "basic", "sift": true, "check": true, "name": "Time zone", "ar": "المنطقة الزمنية", "match": ["reg:HKLM/SYSTEM/*/Control/TimeZoneInformation*", "wmi:*Win32_TimeZone*"]},
+    {"id": "processor", "direct": true, "group": "basic", "sift": true, "check": true, "name": "Processor", "ar": "المعالج", "match": ["reg:HKLM/HARDWARE/DESCRIPTION/System/CentralProcessor*", "wmi:*Win32_Processor*"]},
+
+    {"id": "machine-guid", "group": "id", "check": true, "name": "The PC's own number (MachineGuid)", "ar": "الرقم الخاص بجهازك (MachineGuid)", "match": ["reg:HKLM/SOFTWARE/Microsoft/Cryptography > MachineGuid"]},
+    {"id": "sqm-machine-id", "group": "id", "check": true, "name": "The PC's number for Microsoft's statistics", "ar": "رقم الجهاز في إحصاءات Microsoft", "match": ["reg:HKLM/SOFTWARE/Microsoft/SQMClient > MachineId"]},
+    {"id": "windows-product-id", "group": "id", "check": true, "name": "Windows product number and key data", "ar": "رقم منتج ويندوز وبيانات مفتاحه", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > ProductId", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > DigitalProductId*"]},
+    {"id": "install-date", "group": "id", "check": true, "name": "When Windows was installed", "ar": "تاريخ تثبيت ويندوز", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > InstallDate", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > InstallTime"]},
+    {"id": "hardware-profile", "group": "id", "check": true, "name": "Hardware profile number", "ar": "رقم ملف العتاد", "match": ["reg:HKLM/SYSTEM/*/Control/IDConfigDB/* > HwProfileGuid", "reg:HKLM/SYSTEM/HardwareConfig*"]},
+    {"id": "bios", "direct": true, "group": "id", "check": true, "name": "BIOS and board: maker, model, serial numbers", "ar": "اللوحة الأم وBIOS: الصانع والطراز والأرقام التسلسلية", "match": ["reg:HKLM/HARDWARE/DESCRIPTION/System/BIOS*", "reg:HKLM/SYSTEM/*/Control/SystemInformation*", "reg:HKLM/HARDWARE/DESCRIPTION/System > SystemBios*", "wmi:*Win32_BIOS*", "wmi:*Win32_BaseBoard*", "wmi:*Win32_ComputerSystemProduct*", "wmi:*Win32_SystemEnclosure*"]},
+    {"id": "disks", "direct": true, "group": "id", "check": true, "name": "Disks and their serial numbers", "ar": "الأقراص وأرقامها التسلسلية", "match": ["reg:HKLM/SYSTEM/*/Enum/SCSI*", "reg:HKLM/SYSTEM/*/Enum/STORAGE*", "reg:HKLM/SYSTEM/*/Services/Disk/Enum*", "reg:HKLM/HARDWARE/DEVICEMAP/Scsi*", "wmi:*Win32_DiskDrive*", "wmi:*Win32_PhysicalMedia*", "wmi:*MSFT_*Disk*"]},
+    {"id": "tpm", "direct": true, "group": "id", "check": true, "name": "The security chip (TPM) and its keys", "ar": "شريحة الأمان (TPM) ومفاتيحها", "match": ["reg:HKLM/SYSTEM/*/Services/TPM/*", "reg:HKLM/SOFTWARE/Microsoft/Tpm*", "wmi:*Win32_Tpm*"]},
+    {"id": "update-id", "group": "id", "name": "The PC's number for Windows Update", "ar": "رقم الجهاز في Windows Update", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/WindowsUpdate > SusClientId*"]},
+    {"id": "advertising-id", "group": "id", "name": "Windows advertising number", "ar": "رقم الإعلانات في ويندوز", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/AdvertisingInfo > Id", "reg:HKCU/Software/Microsoft/Windows/CurrentVersion/AdvertisingInfo > Id"]},
+    {"id": "boot-id", "group": "id", "check": true, "name": "Number of starts of Windows", "ar": "عدد مرات تشغيل ويندوز", "match": ["reg:HKLM/SYSTEM/*/Control/Session Manager/Memory Management/PrefetchParameters > BootId"]},
+    {"id": "clone-tag", "group": "id", "check": true, "name": "Whether Windows was copied from an image", "ar": "هل نُسخ ويندوز من صورة جاهزة", "match": ["reg:HKLM/SYSTEM/Setup > CloneTag"]},
+
+    {"id": "graphics", "direct": true, "group": "print", "common": true, "sift": true, "check": true, "name": "Graphics card and its driver", "ar": "بطاقة الرسوميات وبرنامج تشغيلها", "match": ["reg:HKLM/SYSTEM/*/Control/Video/* > Driver*", "reg:HKLM/SYSTEM/*/Control/Class/{4d36e968-*", "reg:HKLM/SOFTWARE/Microsoft/DirectX*", "wmi:*Win32_VideoController*"]},
+    {"id": "screens", "direct": true, "group": "print", "sift": true, "check": true, "name": "Screens: maker, model, serial number", "ar": "الشاشات: الصانع والطراز والرقم التسلسلي", "match": ["reg:HKLM/SYSTEM/*/Enum/DISPLAY*", "reg:HKLM/SYSTEM/*/Control/GraphicsDrivers/Configuration*", "wmi:*Win32_DesktopMonitor*", "wmi:*WmiMonitorID*"]},
+    {"id": "sound", "direct": true, "group": "print", "sift": true, "check": true, "name": "Sound devices", "ar": "أجهزة الصوت", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/MMDevices/*", "wmi:*Win32_SoundDevice*"]},
+    {"id": "fonts", "group": "print", "check": true, "name": "The list of fonts", "ar": "قائمة الخطوط", "match": ["reg-list:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Fonts"]},
+    {"id": "usb", "group": "print", "name": "USB devices that were ever connected", "ar": "أجهزة USB التي وُصلت بالجهاز يومًا", "match": ["reg:HKLM/SYSTEM/*/Enum/USB*", "wmi:*Win32_USB*", "wmi:*Win32_PnPEntity*"]},
+    {"id": "bluetooth", "group": "print", "check": true, "name": "Bluetooth devices", "ar": "أجهزة Bluetooth", "match": ["reg:HKLM/SYSTEM/*/Enum/BTH*", "reg:HKLM/SYSTEM/*/Services/BTHPORT/Parameters/Devices*"]},
+    {"id": "printers", "group": "print", "name": "Printers", "ar": "الطابعات", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Print/Printers*", "reg-list:HKCU/Printers*", "wmi:*Win32_Printer*"]},
+    {"id": "memory-chips", "direct": true, "group": "print", "check": true, "name": "Memory chips", "ar": "شرائح الذاكرة", "match": ["reg:HKLM/HARDWARE/RESOURCEMAP/System Resources/Physical Memory*", "wmi:*Win32_PhysicalMemory*"]},
+
+    {"id": "antivirus", "direct": true, "group": "security", "check": true, "name": "Antivirus and its state", "ar": "برنامج مكافحة الفيروسات وحالته", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows Defender > IsServiceRunning", "reg:HKLM/SOFTWARE/Microsoft/Windows Defender/Real-Time Protection*", "reg:HKLM/SOFTWARE/Microsoft/Windows Defender/Features > TamperProtection", "reg:HKLM/SOFTWARE/Microsoft/Windows Defender/Signature Updates*", "reg:HKLM/SYSTEM/*/Services/WinDefend*", "reg:HKLM/SOFTWARE/Microsoft/Security Center*", "wmi:*AntiVirusProduct*", "wmi:*AntiSpywareProduct*", "wmi:*MSFT_Mp*"]},
+    {"id": "firewall", "group": "security", "name": "Firewall and its state", "ar": "جدار الحماية وحالته", "match": ["reg:HKLM/SYSTEM/*/Services/SharedAccess/Parameters/FirewallPolicy*", "wmi:*FirewallProduct*", "wmi:*MSFT_NetFirewall*"]},
+    {"id": "secure-boot", "direct": true, "group": "security", "check": true, "name": "Secure Boot", "ar": "الإقلاع الآمن (Secure Boot)", "match": ["reg:HKLM/SYSTEM/*/Control/SecureBoot*"]},
+    {"id": "bitlocker", "group": "security", "check": true, "name": "BitLocker", "ar": "تشفير BitLocker", "match": ["reg:HKLM/SYSTEM/*/Control/BitlockerStatus*", "reg:HKLM/SOFTWARE/Policies/Microsoft/FVE*", "wmi:*Win32_EncryptableVolume*"]},
+    {"id": "code-integrity", "direct": true, "group": "security", "check": true, "name": "Which programs Windows lets run (code integrity)", "ar": "البرامج التي يسمح ويندوز بتشغيلها", "match": ["reg:HKLM/SYSTEM/*/Control/CI/Policy*", "reg:HKLM/SYSTEM/*/Control/DeviceGuard*", "wmi:*Win32_DeviceGuard*"]},
+    {"id": "start-options", "group": "security", "check": true, "name": "How Windows was started (test or debug mode)", "ar": "طريقة بدء ويندوز (وضع الاختبار أو التصحيح)", "match": ["reg:HKLM/SYSTEM/*/Control > SystemStartOptions"]},
+    {"id": "virtual-machine", "direct": true, "group": "security", "check": true, "name": "Signs of a virtual machine or a rented server", "ar": "علامات جهاز وهمي أو خادم مستأجر", "match": ["reg:HKLM/SOFTWARE/Microsoft/Virtual Machine/*", "reg:HKLM/SOFTWARE/VMware*", "reg:HKLM/SOFTWARE/Oracle/VirtualBox*", "reg:HKLM/SYSTEM/*/Services/VMTools*", "reg:HKLM/SYSTEM/*/Services/vm3dmp*", "reg:HKLM/SYSTEM/*/Services/VBox*", "reg:HKLM/SYSTEM/*/Services/QEMU-GA*", "reg:HKLM/SYSTEM/*/Services/viostor*", "reg:HKLM/SYSTEM/*/Services/netkvm*", "reg:HKLM/SYSTEM/*/Services/prl_*", "reg:HKLM/SYSTEM/*/Services/xen*", "reg:HKLM/SYSTEM/*/Services/AWSNVMe*", "reg:HKLM/SYSTEM/*/Services/ena", "reg:HKLM/SYSTEM/*/Services/GCEAgent*", "reg:HKLM/SYSTEM/*/Services/WindowsAzureGuestAgent*"]},
+    {"id": "remote-desktop-farm", "group": "security", "check": true, "name": "Signs of a remote desktop farm", "ar": "علامات خادم لسطح المكتب البعيد", "match": ["reg:HKLM/SYSTEM/*/Services/frxsvc*", "reg:HKLM/SYSTEM/*/Services/BrokerAgent*", "reg:HKLM/SYSTEM/*/Services/ctxProfile*", "reg:HKLM/SYSTEM/*/Services/WSNM*", "reg:HKLM/SYSTEM/*/Services/svservice*"]},
+    {"id": "windows-licence", "direct": true, "group": "security", "check": true, "name": "Windows licence and its server", "ar": "ترخيص ويندوز وخادمه", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/SoftwareProtectionPlatform*", "wmi:*SoftwareLicensing*"]},
+    {"id": "developer-mode", "group": "security", "common": true, "check": true, "name": "Developer mode and preview versions", "ar": "وضع المطور والنسخ التجريبية", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/AppModelUnlock*", "reg:HKLM/SOFTWARE/Microsoft/WindowsSelfHost*"]},
+    {"id": "remote-access", "group": "security", "check": true, "name": "Whether others can sign in from afar (RDP, SSH)", "ar": "هل يمكن الدخول إلى الجهاز عن بُعد (RDP وSSH)", "match": ["reg:HKLM/SYSTEM/*/Control/Terminal Server > fDenyTSConnections", "reg:HKLM/SYSTEM/*/Services/sshd*"]},
+    {"id": "automatic-sign-in", "group": "security", "check": true, "name": "Automatic sign-in", "ar": "الدخول التلقائي", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Winlogon > AutoAdminLogon", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Winlogon > Default*"]},
+
+    {"id": "pc-name", "direct": true, "group": "account", "common": true, "name": "The PC's name", "ar": "اسم الجهاز", "match": ["reg:HKLM/SYSTEM/*/Control/ComputerName/* > ComputerName", "reg:HKLM/SYSTEM/*/Services/Tcpip/Parameters > *Hostname", "wmi:*Win32_ComputerSystem", "wmi:*Win32_ComputerSystem *"]},
+    {"id": "owner", "group": "account", "name": "Name of the owner that Windows was given", "ar": "اسم المالك المسجل في ويندوز", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion > Registered*"]},
+    {"id": "user-accounts", "direct": true, "group": "account", "check": true, "name": "The accounts on the PC", "ar": "الحسابات على الجهاز", "match": ["reg-list:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList", "wmi:*Win32_UserAccount*", "wmi:*Win32_UserProfile*"]},
+    {"id": "microsoft-account", "group": "account", "name": "Microsoft account and its e-mail address", "ar": "حساب Microsoft وبريده الإلكتروني", "match": ["reg:HKCU/Software/Microsoft/IdentityCRL*", "reg:HKCU/Software/Microsoft/OneDrive/Accounts*", "reg:HKCU/Software/Microsoft/Office/*/Common/Identity*"]},
+    {"id": "company", "direct": true, "group": "account", "check": true, "name": "Company or school the PC belongs to", "ar": "الشركة أو المدرسة التي يتبعها الجهاز", "match": ["reg:HKLM/SYSTEM/*/Control/CloudDomainJoin*", "reg:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Group Policy/History*"]},
+    {"id": "managed-device", "group": "account", "check": true, "name": "Whether a company manages the PC", "ar": "هل تدير شركة هذا الجهاز", "match": ["reg:HKLM/SOFTWARE/Microsoft/Enrollments*", "reg:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/SharedPC*"]},
+
+    {"id": "network-name", "group": "network", "common": true, "name": "The network's own name (every look-up of an address asks for it)", "ar": "اسم الشبكة", "match": ["reg:HKLM/SYSTEM/*/Services/Tcpip/Parameters > Domain", "reg:HKLM/SYSTEM/*/Services/Tcpip/Parameters > NV Domain"]},
+    {"id": "hosts-file", "group": "network", "check": true, "name": "The hosts file (your own address list)", "ar": "ملف hosts (قائمة العناوين الخاصة بك)", "match": ["file:*/drivers/etc/hosts"]},
+    {"id": "network-cards", "direct": true, "group": "network", "check": true, "name": "Network cards and their addresses", "ar": "بطاقات الشبكة وعناوينها", "match": ["reg:HKLM/SYSTEM/*/Services/Tcpip/Parameters/Interfaces/*", "reg:HKLM/SYSTEM/*/Control/Class/{4d36e972-*", "wmi:*Win32_NetworkAdapter*", "wmi:*MSFT_NetAdapter*", "wmi:*MSFT_NetIPAddress*"]},
+    {"id": "known-networks", "group": "network", "name": "Networks the PC was ever in, Wi-Fi names too", "ar": "الشبكات التي اتصل بها الجهاز، ومنها أسماء Wi-Fi", "match": ["reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/NetworkList/Profiles*", "reg:HKLM/SOFTWARE/Microsoft/Windows NT/CurrentVersion/NetworkList/Signatures*"]},
+    {"id": "time-server", "group": "network", "check": true, "name": "Where the PC gets its time", "ar": "مصدر وقت الجهاز", "match": ["reg:HKLM/SYSTEM/*/Services/W32Time/Parameters > *"]},
+    {"id": "connections", "direct": true, "group": "network", "check": true, "name": "Open connections", "ar": "الاتصالات المفتوحة", "match": ["wmi:*MSFT_NetTCPConnection*", "start:*/netstat.exe", "start:*/arp.exe", "start:*/ipconfig.exe"]},
+
+    {"id": "installed-programs", "group": "programs", "name": "The list of installed programs", "ar": "قائمة البرامج المثبتة", "match": ["reg-list:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall", "reg-list:HKCU/Software/Microsoft/Windows/CurrentVersion/Uninstall", "reg-list:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/App Paths", "reg-list:HKCU/Software/Microsoft/Windows/CurrentVersion/App Paths", "wmi:*Win32_Product*", "wmi:*Win32_InstalledWin32Program*"]},
+    {"id": "running-programs", "direct": true, "group": "programs", "check": true, "name": "Running programs or services, asked through WMI or a tool", "ar": "البرامج والخدمات العاملة", "match": ["wmi:*Win32_Process", "wmi:*Win32_Process *", "wmi:*Win32_Service*", "start:*/tasklist.exe", "start:*/driverquery.exe"]},
+    {"id": "start-programs", "group": "programs", "name": "What starts with Windows", "ar": "ما يبدأ مع ويندوز", "match": ["reg-list:HKLM/SOFTWARE/Microsoft/Windows/CurrentVersion/Run", "reg-list:HKCU/Software/Microsoft/Windows/CurrentVersion/Run", "wmi:*Win32_StartupCommand*"]},
+    {"id": "program-use", "group": "programs", "name": "Which programs you used, and when", "ar": "البرامج التي استخدمتها ومتى", "match": ["reg:HKCU/Software/Microsoft/Windows/CurrentVersion/Explorer/UserAssist*", "reg-list:HKCU/Software/Microsoft/Windows/CurrentVersion/Explorer/RunMRU*", "reg-list:HKCU/Software/Microsoft/Windows/CurrentVersion/Explorer/RecentDocs*"]},
+    {"id": "system-report", "group": "programs", "name": "A whole report about the PC from a Windows tool", "ar": "تقرير كامل عن الجهاز من أدوات ويندوز", "match": ["start:*/systeminfo.exe", "start:*/msinfo32.exe", "start:*/dxdiag.exe"]},
+    {"id": "other-programs-memory", "group": "programs", "name": "Another program's memory, opened to read or change it", "ar": "ذاكرة برنامج آخر", "match": ["program:* to read its memory*", "program:* to change it*"]},
+    {"id": "other-ai-tools", "group": "programs", "name": "Settings or chats of another AI tool", "ar": "إعدادات أداة ذكاء اصطناعي أخرى أو محادثاتها", "match": ["file:~/.claude", "file:~/.claude/*", "file:~/.claude.json", "file:~/AppData/Roaming/Claude*"], "except": ["claude"]},
+    {"id": "other-ai-tools-2", "group": "programs", "name": "Settings or chats of Codex", "ar": "إعدادات Codex أو محادثاته", "match": ["file:~/.codex", "file:~/.codex/*"], "except": ["codex"]},
+    {"id": "other-ai-tools-3", "group": "programs", "name": "Settings or chats of Cursor", "ar": "إعدادات Cursor أو محادثاته", "match": ["file:~/.cursor", "file:~/.cursor/*", "file:~/AppData/Roaming/Cursor*"], "except": ["cursor"]},
+
+    {"id": "browser-data", "group": "personal", "name": "A browser's data: history, sign-ins, extensions", "ar": "بيانات المتصفح: السجل وتسجيلات الدخول والإضافات", "match": ["file:~/AppData/Local/*/User Data/*", "file:~/AppData/Roaming/Mozilla/Firefox/*"], "not": ["~/AppData/Local/Packages/*"], "except": ["edge", "chrome", "brave", "firefox"]},
+    {"id": "keys", "group": "personal", "name": "Keys and passwords for other services", "ar": "مفاتيح وكلمات مرور خدمات أخرى", "match": ["file:~/.ssh", "file:~/.ssh/*", "file:~/.aws", "file:~/.aws/*", "file:~/.azure", "file:~/.azure/*", "file:~/.kube", "file:~/.kube/*", "file:~/.gnupg", "file:~/.gnupg/*", "file:~/AppData/Local/Microsoft/Credentials*", "file:~/AppData/Roaming/Microsoft/Credentials*", "file:~/AppData/Roaming/Microsoft/Protect/*"]},
+    {"id": "command-history", "group": "personal", "name": "Commands you typed", "ar": "الأوامر التي كتبتها", "match": ["file:*/PSReadLine/*history*", "file:~/.bash_history", "file:~/.zsh_history"]},
+    {"id": "documents", "group": "personal", "name": "A file in Documents, Desktop, Downloads or Pictures", "ar": "ملف في المستندات أو سطح المكتب أو التنزيلات أو الصور", "match": ["file:~/Documents/*", "file:~/Desktop/*", "file:~/Downloads/*", "file:~/Pictures/*", "file:~/Videos/*", "file:~/OneDrive/*"], "not": ["*/desktop.ini", "*/desktop.ini:*", "*.lnk", "*/PowerShell*", "*/WindowsPowerShell*", "*!App"]}
+  ]
+}

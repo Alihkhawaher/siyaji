@@ -81,8 +81,8 @@ pub fn serve(s: &Server, d: Duplex) {
         if c.system {
             return Err("Only a signed-in user can run a command.".into());
         }
-        write_down(s, &c, dir, &args)?;
-        start(s, &c, dir, &args)
+        let app = write_down(s, &c, dir, &args)?;
+        start(s, &c, dir, &args, app)
     })();
     let (process, job, input, outs) = match started {
         Ok(x) => x,
@@ -138,16 +138,20 @@ pub fn serve(s: &Server, d: Duplex) {
 
 type Started = (Handle, Job, Arc<Handle>, (Arc<Handle>, Arc<Handle>));
 
-fn start(s: &Server, c: &Caller, dir: &str, args: &[String]) -> Res<Started> {
+fn start(s: &Server, c: &Caller, dir: &str, args: &[String], app: Option<u64>) -> Res<Started> {
     let ((in_r, in_w), (out_r, out_w), (err_r, err_w)) = (win::pipe()?, win::pipe()?, win::pipe()?);
     let all: Vec<String> = ["--direct", dir].into_iter().map(String::from).chain(args.iter().cloned()).collect();
     let p = win::start_paused(c.token()?, &s.setup.pcbash.to_string_lossy(), &all, None, Some([in_r.0, out_w.0, err_w.0]))?;
     let job = Job::new()?;
+    if let Some(a) = app {
+        s.fence_command(p.pid, a)?; // while it still waits; with an error it never runs
+    }
     Ok((p.go(&job)?, job, in_w, (out_r, err_r)))
 }
 
 /// Every command goes into the log, because pcbash doesn't check who calls. If it can't be written down, it doesn't run.
-fn write_down(s: &Server, c: &Caller, dir: &str, args: &[String]) -> Res<()> {
+/// Returns the app that the caller is fenced in as.
+fn write_down(s: &Server, c: &Caller, dir: &str, args: &[String]) -> Res<Option<u64>> {
     let (what, path) = match args[0].as_str() {
         w @ ("read" | "write" | "edit" | "list") => (w, args.get(1).filter(|_| args.len() > 1)),
         "search" => ("search", args.iter().skip(2).find(|a| *a != "-i")),
@@ -158,13 +162,14 @@ fn write_down(s: &Server, c: &Caller, dir: &str, args: &[String]) -> Res<()> {
     let parent = win::line_up(c.pid).get(1).and_then(|p| win::program_of(*p)).unwrap_or_default();
     let app = {
         let i = s.inner.lock().unwrap();
-        s.fenced(&i, c.pid).map(|id| (id, Server::name(&i, id)))
+        s.calls_for(&i, c.pid).map(|id| (id, Server::name(&i, id)))
     };
+    let fenced = app.as_ref().map(|a| a.0);
     let file = |p: &str| p.rsplit('\\').next().unwrap_or("").to_string();
     let (app, name) = app.unwrap_or((0, if parent.is_empty() { file(&who) } else { file(&parent) }));
     let mut l = LogLine { time: log::time(log::now()), app, name, pid: c.pid, part: "command".into(), what: what.into(), path, times: 1, ..Default::default() };
     // for an edit: which file, not the text
     let text = if matches!(what, "run" | "search") { args.join(" ") } else { args.iter().take(2).cloned().collect::<Vec<_>>().join(" ") };
     l.more.insert("command".into(), json!(text.chars().take(4000).collect::<String>()));
-    s.log.add(vec![l])
+    s.log.add(vec![l]).map(|_| fenced)
 }

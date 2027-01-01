@@ -165,7 +165,7 @@ fn remove_data(d: &Path) -> Res<()> {
     if !sys::is_ours(d) {
         return Err(format!("{} was not made by an administrator; it was left alone", d.display()));
     }
-    for f in ["rules.json", "rules.json.new"] {
+    for f in ["rules.json", "rules.json.new", "facts.json", "facts.json.new", "facts.unreadable"] {
         sys::remove(&d.join(f))?;
     }
     for f in std::fs::read_dir(d.join("log")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|x| x == "jsonl")) {

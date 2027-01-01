@@ -2,7 +2,8 @@
 
 use pcbash_settings::apply::{change, Saved};
 use pcbash_settings::demo::Demo;
-use pcbash_settings::link::{Link, Watch};
+use pcbash_settings::facts::{Level, Verdict};
+use pcbash_settings::link::{Link, NoFacts, Watch};
 use pcbash_settings::rules::{self, Answer, Mode, Rules};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
@@ -102,4 +103,75 @@ fn marks_are_kept_for_the_user() {
     assert!(w.link.ask(&json!({ "do": "set-mine", "mine": m })).is_ok());
     assert_eq!(d.lock().unwrap().mine, json!({ "seen": { "1": { "c:\\x": 5 } } }));
     until("the mark", || w.known().mine.as_ref() == Some(&m));
+}
+
+#[test]
+fn region_and_consent_are_saved_and_taken_back() {
+    let mut d = Demo::new(1_800_000_000);
+    // what a later version may add
+    d.rules["later"] = json!(7);
+    d.rules["apps"][0]["consent"] = json!({ "something-new": "x" });
+    d.rules["apps"][0]["odd"] = json!([1]);
+    let d = Arc::new(Mutex::new(d));
+    let w = Watch::start(Link::Pipe(serve("consent", d.clone())), || {});
+    until("the facts", || w.known().facts().is_some());
+    let verdict = |app: u64, fact: &str| {
+        w.look();
+        let k = w.known();
+        let (f, a) = (k.facts().unwrap(), k.rules.as_ref().unwrap().app(app).unwrap());
+        f.verdict(f.fact(fact).unwrap(), a, Some(a))
+    };
+    let save = |change: &dyn Fn(&mut Rules)| {
+        let was = Rules(w.link.ask(&json!({ "do": "rules" })).unwrap()["rules"].clone());
+        let mut new = was.clone();
+        change(&mut new);
+        assert_eq!(change_(&w.link, &was, &new), Saved::Yes);
+        assert_eq!(change_(&w.link, &was, &new), Saved::Changed, "not over what the user didn't see");
+    };
+    let consent = || d.lock().unwrap().rules["apps"][0]["consent"].clone();
+
+    assert_eq!((verdict(1, "bios"), verdict(1, "hosts-file")), (Verdict::Told, Verdict::NoConsent), "consent is off");
+    save(&|r| r.set_region("EU"));
+    assert_eq!(verdict(1, "bios"), Verdict::NoConsent);
+    assert!(w.known().facts().unwrap().chosen);
+
+    save(&|r| {
+        rules::set_consent(r.app_mut(1).unwrap(), "id", Some(true));
+        rules::set_consent(r.app_mut(1).unwrap(), "bios", Some(false));
+    });
+    assert_eq!(consent(), json!({ "something-new": "x", "id": true, "bios": false }));
+    assert_eq!((verdict(1, "disks"), verdict(1, "bios"), verdict(3, "disks")), (Verdict::Allowed, Verdict::SaidNo, Verdict::NoConsent), "only for this app");
+
+    save(&|r| {
+        rules::set_consent(r.app_mut(1).unwrap(), "id", None);
+        rules::set_consent(r.app_mut(1).unwrap(), "bios", None);
+        r.set_region("");
+    });
+    assert_eq!(consent(), json!({ "something-new": "x" }));
+    assert_eq!(verdict(1, "bios"), Verdict::Told, "as Windows is set again");
+    assert!(!w.known().facts().unwrap().chosen);
+
+    save(&|r| rules::set_consent(r.app_mut(3).unwrap(), "id", Some(true)));
+    save(&|r| rules::set_consent(r.app_mut(3).unwrap(), "id", None));
+    let d = d.lock().unwrap();
+    assert_eq!(d.rules["apps"][2]["consent"], json!({}), "the last answer is really gone");
+    assert_eq!((&d.rules["later"], &d.rules["apps"][0]["odd"]), (&json!(7), &json!([1])));
+}
+
+fn change_(link: &Link, was: &Rules, new: &Rules) -> Saved {
+    change(link, &was.0, &new.0)
+}
+
+#[test]
+fn an_older_service_says_nothing_about_facts() {
+    let mut d = Demo::new(1_800_000_000);
+    d.old = true;
+    let d = Arc::new(Mutex::new(d));
+    let w = Watch::start(Link::Pipe(serve("old", d.clone())), || {});
+    until("the log", || w.known().caught_up);
+    assert_eq!(w.known().facts, Some(Err(NoFacts::Old)));
+    assert!(w.known().answering() && w.known().filter_loaded() && w.known().rules.is_some());
+    d.lock().unwrap().old = false;
+    until("the service after its update", || w.known().facts().is_some());
+    assert_eq!(w.known().facts().unwrap().app(1).unwrap().level, Level::Noticeable);
 }

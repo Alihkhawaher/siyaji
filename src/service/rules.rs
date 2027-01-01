@@ -43,6 +43,7 @@ pub fn take(old: &Value, mut new: Value) -> Res<Value> {
     if new.get("revision").is_some_and(|r| r.as_u64() != Some(revision)) {
         return Err(CHANGED.into());
     }
+    super::facts::check(&new)?;
     let none = vec![];
     let old_apps = old["apps"].as_array().unwrap_or(&none);
     let id = |a: &Value| a["id"].as_u64().unwrap_or(0);

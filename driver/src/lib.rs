@@ -9,9 +9,13 @@
 //!   4  fence in one program that was started paused: process number, app number ("Run in sandbox")
 //!   5  which app is this process fenced in as (0: none)
 //!   6  the network lists, 7 what they refused: net.rs
+//!   8  the telling facts per app, 9 which were asked for: facts.rs
+//!   10 for which app do this process's facts count (0: none)
+//! In message 4, 0x10000 added to the app number: only the app's facts count for this program and what it starts; files and connections are free.
 //! No rules for an app means everything is closed to it.
 #![no_std]
 #![allow(static_mut_refs)]
+mod facts;
 mod net;
 mod nt;
 use core::mem::{size_of, zeroed};
@@ -41,14 +45,30 @@ static mut PORT: Ptr = null_mut();
 static FENCED: [AtomicU64; 2048] = [const { AtomicU64::new(0) }; 2048];
 /// No entry beyond this one is used.
 static HIGHEST: AtomicUsize = AtomicUsize::new(0);
+/// In an entry: a command that the service runs for the app outside the fence. Only the facts count.
+const ONLY_FACTS: u64 = 1 << 63;
 
-fn app_of(pid: usize) -> Option<u16> {
-    let n = HIGHEST.load(Acquire);
-    FENCED.iter().take(n).map(|e| e.load(Relaxed)).find(|e| *e != 0 && (*e >> 16) as usize == pid).map(|e| e as u16)
+fn is(entry: u64, pid: usize) -> bool {
+    entry != 0 && ((entry & !ONLY_FACTS) >> 16) as usize == pid
 }
 
-fn fence(pid: usize, app: u16) -> bool {
-    let v = (pid as u64) << 16 | app as u64;
+fn entry(pid: usize) -> Option<u64> {
+    let n = HIGHEST.load(Acquire);
+    FENCED.iter().take(n).map(|e| e.load(Relaxed)).find(|e| is(*e, pid))
+}
+
+/// The app this program is fenced in as: files and connections.
+fn app_of(pid: usize) -> Option<u16> {
+    entry(pid).filter(|e| e & ONLY_FACTS == 0).map(|e| e as u16)
+}
+
+/// The app whose facts count for this program.
+fn facts_of(pid: usize) -> Option<u16> {
+    entry(pid).map(|e| e as u16)
+}
+
+fn fence(pid: usize, app: u16, only_facts: bool) -> bool {
+    let v = (pid as u64) << 16 | app as u64 | if only_facts { ONLY_FACTS } else { 0 };
     for (i, e) in FENCED.iter().enumerate() {
         if e.compare_exchange(0, v, AcqRel, Relaxed).is_ok() {
             HIGHEST.fetch_max(i + 1, AcqRel);
@@ -62,7 +82,7 @@ fn forget(pid: usize) {
     let n = HIGHEST.load(Acquire);
     for e in FENCED.iter().take(n) {
         let v = e.load(Relaxed);
-        if (v >> 16) as usize == pid {
+        if is(v, pid) {
             let _ = e.compare_exchange(v, 0, AcqRel, Relaxed);
         }
     }
@@ -72,13 +92,28 @@ unsafe extern "system" fn process(_: Ptr, pid: usize, info: *mut PS_CREATE_NOTIF
     if info.is_null() {
         return forget(pid);
     }
+    forget(pid); // a program that ended just before it was fenced in (message 4) may have left this number
     let i = &mut *info;
     // what a fenced program starts is fenced like it, also when it names another parent
-    let app = app_of(i.ParentProcessId).or_else(|| app_of(i.CreatingProcess)).or_else(|| listed(pid as u32, i.FileObject));
-    let Some(app) = app else { return };
-    if !fence(pid, app) {
+    let app = app_of(i.ParentProcessId).or_else(|| app_of(i.CreatingProcess)).or_else(|| listed(pid as u32, i.FileObject)).map(|a| (a, false));
+    // an app that a command starts is fenced in fully; all else a command starts is a command
+    let Some((app, only_facts)) = app.or_else(|| facts_of(i.ParentProcessId).or_else(|| facts_of(i.CreatingProcess)).map(|a| (a, true))) else { return };
+    if facts::any() && !may_start(i, app) {
+        i.CreationStatus = ACCESS_DENIED;
+    } else if !fence(pid, app, only_facts) {
         i.CreationStatus = NO_RESOURCES; // better not started than not fenced
     }
+}
+
+/// By the file's full name: what Windows says beside it can be only a part.
+unsafe fn may_start(i: &PS_CREATE_NOTIFY_INFO, app: u16) -> bool {
+    let mut n = null_mut();
+    if i.FileObject.is_null() || FltGetFileNameInformationUnsafe(i.FileObject, null_mut(), NORMALIZED, &mut n) < 0 && FltGetFileNameInformationUnsafe(i.FileObject, null_mut(), OPENED, &mut n) < 0 {
+        return facts::may_start(i.CreatingProcess, app, i.ImageFileName);
+    }
+    let ok = facts::may_start(i.CreatingProcess, app, &(*n).Name);
+    FltReleaseFileNameInformation(n);
+    ok
 }
 
 /// Is this program's file one of the apps?
@@ -470,7 +505,7 @@ unsafe extern "system" fn message(_: Ptr, from: *const u8, size: u32, out: *mut 
         1 => set_rules(from.add(4), size as usize - 4),
         2 if !out.is_null() => read_log(out, room as usize, done),
         3 if !out.is_null() && room >= 12 => {
-            let fenced = FENCED.iter().filter(|e| e.load(Relaxed) != 0).count() as u32;
+            let fenced = FENCED.iter().map(|e| e.load(Relaxed)).filter(|e| *e != 0 && e & ONLY_FACTS == 0).count() as u32;
             let v = [RULES_COUNT.load(Relaxed), fenced, LOST.load(Relaxed)];
             *done = 12;
             pcb_copy(out, v.as_ptr().cast(), 12, 0)
@@ -482,25 +517,28 @@ unsafe extern "system" fn message(_: Ptr, from: *const u8, size: u32, out: *mut 
                 return s;
             }
             let (pid, app) = (v[0] as usize, v[1]);
-            if pid == 0 || app == 0 || app > 0xFFFF {
+            if pid == 0 || app & 0xFFFF == 0 || app > 0x1_FFFF {
                 return INVALID_PARAMETER;
             }
             forget(pid);
-            if fence(pid, app as u16) { SUCCESS } else { NO_RESOURCES }
+            if fence(pid, app as u16, app > 0xFFFF) { SUCCESS } else { NO_RESOURCES }
         }
-        // is this program fenced in, and as which app? 0: no
-        5 if size >= 8 && !out.is_null() && room >= 4 => {
+        // is this program fenced in, and as which app? 0: no. 10: also a command that runs for an app
+        what @ (5 | 10) if size >= 8 && !out.is_null() && room >= 4 => {
             let mut pid = [0u8; 4];
             let s = pcb_copy(pid.as_mut_ptr(), from.add(4), 4, 1);
             if s < 0 {
                 return s;
             }
-            let app = app_of(u32::from_le_bytes(pid) as usize).unwrap_or(0) as u32;
+            let pid = u32::from_le_bytes(pid) as usize;
+            let app = if what == 5 { app_of(pid) } else { facts_of(pid) }.unwrap_or(0) as u32;
             *done = 4;
             pcb_copy(out, addr_of!(app).cast(), 4, 0)
         }
         6 => net::set(from.add(4), size as usize - 4),
         7 if !out.is_null() => net::read_log(out, room as usize, done),
+        8 => facts::set(from.add(4), size as usize - 4),
+        9 if !out.is_null() => facts::read_log(out, room as usize, done),
         _ => INVALID_PARAMETER,
     }
 }
@@ -519,6 +557,7 @@ unsafe extern "system" fn unload(_: u32) -> NTSTATUS {
     PsSetCreateProcessNotifyRoutineEx(process, 1);
     FltUnregisterFilter(FILTER); // waits for running messages
     net::stop();
+    facts::stop();
     set_rules(null_mut(), 0);
     SUCCESS
 }
@@ -541,6 +580,7 @@ pub unsafe extern "system" fn DriverEntry(driver: Ptr, _: Ptr) -> NTSTATUS {
         return s;
     }
     net::start(driver);
+    facts::start(driver);
     let mut sd = null_mut();
     s = FltBuildDefaultSecurityDescriptor(&mut sd, FLT_PORT_ALL_ACCESS); // the system and administrators
     if s >= 0 {
@@ -571,6 +611,7 @@ pub unsafe extern "system" fn DriverEntry(driver: Ptr, _: Ptr) -> NTSTATUS {
     if s < 0 {
         FltUnregisterFilter(FILTER);
         net::stop();
+        facts::stop();
         set_rules(null_mut(), 0); // some may have come in already
     }
     s

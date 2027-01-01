@@ -2,12 +2,14 @@
 //!   --tray                            only the icon next to the clock and the notifications; started at sign-in
 //!   --line N                          the window, with this log line open
 //!   --asked APP                       the window, with what this app asked for
+//!   --facts APP                       the window, with what this app may know about the PC
 //!   --question APP PATH...            the small window of "Ask me"; started by the tray
 //!   --demo                            the window with a made-up service, apps and log; changes nothing on the PC
 //!   --apply FILE, --start-service     started by the window itself, elevated, for one change
-//! For pictures and tests, with --demo: --demo-state empty|stopped|dead, --page NAME, --theme light|dark, --language en|ar, --scale N, --shot FILE
+//! For pictures and tests, with --demo: --demo-state empty|stopped|dead|old, --page NAME, --theme light|dark, --language en|ar, --scale N, --shot FILE
 #![windows_subsystem = "windows"]
 
+use pcbash_settings::tray::Show;
 use pcbash_settings::{apply, tray, ui};
 
 fn main() {
@@ -30,8 +32,8 @@ fn main() {
     }
     ui::run(ui::Start {
         demo,
-        line: after("--line").and_then(|n| n.parse().ok()).unwrap_or(0),
-        asked: after("--asked").and_then(|n| n.parse().ok()).unwrap_or(0),
+        show: [("--asked", Show::Asked as fn(u64) -> Show), ("--facts", Show::Facts), ("--line", Show::Line)].into_iter()
+            .find_map(|(name, show)| Some(show(after(name)?.parse().ok().filter(|n| *n > 0)?))).unwrap_or(Show::Line(0)),
         state: after("--demo-state").unwrap_or_default(),
         page: after("--page").unwrap_or_default(),
         theme: after("--theme").unwrap_or_default(),

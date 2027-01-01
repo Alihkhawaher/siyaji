@@ -213,6 +213,33 @@ impl Connection {
     }
 }
 
+/// One telling fact that was asked for. The same in driver/src/facts.rs.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Asked {
+    /// FILETIME
+    pub time: i64,
+    pub pid: u32,
+    pub more: u32,
+    pub app: u16,
+    /// Its place in the list, as the rules gave it
+    pub fact: u16,
+    /// 1 refused, 11 only written down
+    pub kind: u16,
+    pub length: u16,
+    pub name: [u16; 260],
+}
+
+impl Asked {
+    /// The registry key, and the value after " > "; or the program
+    pub fn name(&self) -> String {
+        String::from_utf16_lossy(&self.name[..(self.length as usize).min(260)])
+    }
+    pub fn refused(&self) -> bool {
+        self.kind < 10
+    }
+}
+
 pub struct Filter(HANDLE);
 unsafe impl Send for Filter {} // the handle may be used from any thread
 
@@ -262,13 +289,27 @@ impl Filter {
         unsafe { self.lines(7) }
     }
 
+    /// The telling facts of each app from now on (facts::driver). A filter from before 2027-01-03: an error.
+    pub fn set_facts(&self, rules: &[u8]) -> Res<()> {
+        self.ask(8, rules, &mut []).map(|_| ())
+    }
+
+    /// The facts that were asked for since the last time.
+    pub fn facts_log(&self) -> Res<Vec<Asked>> {
+        unsafe { self.lines(9) }
+    }
+
     /// `T` is a line of that log as the driver writes it: plain numbers, its size a multiple of 8.
     unsafe fn lines<T: Copy>(&self, what: u32) -> Res<Vec<T>> {
         let mut all = vec![];
         loop {
             let mut b = vec![0u64; 64 * size_of::<T>() / 8];
             let bytes = std::slice::from_raw_parts_mut(b.as_mut_ptr().cast::<u8>(), b.len() * 8);
-            let n = self.ask(what, &[], bytes)? / size_of::<T>();
+            let n = match self.ask(what, &[], bytes) {
+                Ok(n) => n / size_of::<T>(),
+                Err(_) if !all.is_empty() => return Ok(all), // what was fetched is gone from the filter
+                Err(e) => return Err(e),
+            };
             all.extend_from_slice(std::slice::from_raw_parts(b.as_ptr().cast::<T>(), n));
             if n < 64 {
                 return Ok(all);
@@ -276,7 +317,7 @@ impl Filter {
         }
     }
 
-    /// Fences in a program that was started paused.
+    /// Fences in a program that was started paused. With 0x10000 added to the app: only its facts count, all else is free.
     pub fn fence(&self, pid: u32, app: u32) -> Res<()> {
         let m: Vec<u8> = [pid, app].iter().flat_map(|x| x.to_le_bytes()).collect();
         self.ask(4, &m, &mut []).map(|_| ())
@@ -284,8 +325,17 @@ impl Filter {
 
     /// Which app is this program fenced in as? None: it isn't. A filter from before 2027-01-02 doesn't know the question: an error.
     pub fn app_of(&self, pid: u32) -> Res<Option<u32>> {
+        self.app(5, pid)
+    }
+
+    /// For which app do this program's facts count? Also for a command that runs outside the fence for an app. A filter from before 2027-01-03: an error.
+    pub fn facts_of(&self, pid: u32) -> Res<Option<u32>> {
+        self.app(10, pid)
+    }
+
+    fn app(&self, what: u32, pid: u32) -> Res<Option<u32>> {
         let mut b = [0u8; 4];
-        match self.ask(5, &pid.to_le_bytes(), &mut b)? {
+        match self.ask(what, &pid.to_le_bytes(), &mut b)? {
             4 => Ok(Some(u32::from_le_bytes(b)).filter(|a| *a != 0)),
             n => Err(format!("the filter's answer has {n} bytes")),
         }
@@ -352,6 +402,7 @@ mod tests {
     fn the_line_has_the_drivers_size() {
         assert_eq!(size_of::<Line>(), 664);
         assert_eq!(size_of::<Connection>(), 560);
+        assert_eq!(size_of::<Asked>(), 544);
     }
 
     #[test]

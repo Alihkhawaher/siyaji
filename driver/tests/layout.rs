@@ -49,6 +49,15 @@ fn the_same_as_microsofts_headers() {
             is(&format!("FWPS_FIELD_ALE_AUTH_{name}_{field}"), at);
         }
     }
+    value!(RegNtEnumerateKey, RegNtEnumerateValueKey, RegNtQueryKey, RegNtQueryValueKey, RegNtQueryMultipleValueKey, RegNtPreCreateKeyEx, RegNtPreOpenKeyEx);
+    at!(REG_OPEN_KEY_INFORMATION: CompleteName, RootObject);
+    at!(REG_QUERY_VALUE_KEY_INFORMATION: Object, ValueName);
+    // registry() in src/facts.rs reads the key from the start of each of these
+    for s in ["REG_ENUMERATE_KEY_INFORMATION", "REG_ENUMERATE_VALUE_KEY_INFORMATION", "REG_QUERY_KEY_INFORMATION", "REG_QUERY_MULTIPLE_VALUE_KEY_INFORMATION"] {
+        is(&format!("{s}.Object"), 0);
+    }
+    is("LARGE_INTEGER", size_of::<i64>() as i64);
+    is("KPROCESSOR_MODE", size_of::<i8>() as i64);
     let p = offset_of!(FLT_IO_PARAMETER_BLOCK, Parameters);
     is("FLT_CALLBACK_DATA.IoStatus", offset_of!(FLT_CALLBACK_DATA, Status) as i64);
     is("PS_CREATE_NOTIFY_INFO.CreatingThreadId", offset_of!(PS_CREATE_NOTIFY_INFO, CreatingProcess) as i64);

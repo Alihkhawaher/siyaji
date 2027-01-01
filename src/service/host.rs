@@ -57,7 +57,10 @@ unsafe extern "system" fn main(_: u32, _: *mut *mut u16) {
     *ORDERS.lock().unwrap() = Some(s);
     STATE.store(RegisterServiceCtrlHandlerExW(wide(SERVICE).as_ptr(), Some(order), null()), SeqCst);
     tell(SERVICE_START_PENDING, 0);
-    let go = Setup::real().and_then(Server::new).and_then(|s| s.listen().map(|_| s));
+    let go = Setup::real().and_then(Server::new).and_then(|s| {
+        s.refresh(); // who calls must be known before the first one is served
+        s.listen().map(|_| s)
+    });
     match go {
         Ok(s) => {
             tell(SERVICE_RUNNING, 0);

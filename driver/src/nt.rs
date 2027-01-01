@@ -51,6 +51,32 @@ pub const CONNECT_V6: u16 = 50;
 pub const ACCEPT_V4: u16 = 44;
 pub const ACCEPT_V6: u16 = 46;
 
+// the registry (REG_NOTIFY_CLASS)
+#[allow(non_upper_case_globals)]
+mod classes {
+    pub const RegNtEnumerateKey: u32 = 5;
+    pub const RegNtEnumerateValueKey: u32 = 6;
+    pub const RegNtQueryKey: u32 = 7;
+    pub const RegNtQueryValueKey: u32 = 8;
+    pub const RegNtQueryMultipleValueKey: u32 = 9;
+    pub const RegNtPreCreateKeyEx: u32 = 26;
+    pub const RegNtPreOpenKeyEx: u32 = 28;
+}
+pub use classes::*;
+
+/// Only its start: what the filter reads. The same for opening and creating a key.
+#[repr(C)]
+pub struct REG_OPEN_KEY_INFORMATION {
+    pub CompleteName: *const UNICODE_STRING,
+    pub RootObject: Ptr,
+}
+/// Only its start. All questions about an open key begin with the key.
+#[repr(C)]
+pub struct REG_QUERY_VALUE_KEY_INFORMATION {
+    pub Object: Ptr,
+    pub ValueName: *const UNICODE_STRING,
+}
+
 #[repr(C)]
 pub struct GUID {
     pub Data1: u32,
@@ -266,6 +292,11 @@ extern "system" {
     pub fn ExReleaseSpinLockExclusive(lock: *mut i32, level: u8);
     pub fn KeAcquireSpinLockRaiseToDpc(lock: *mut usize) -> u8;
     pub fn KeReleaseSpinLock(lock: *mut usize, level: u8);
+    pub fn CmRegisterCallbackEx(ask: unsafe extern "system" fn(Ptr, usize, Ptr) -> NTSTATUS, altitude: *const UNICODE_STRING, driver: Ptr, context: Ptr, cookie: *mut i64, reserved: Ptr) -> NTSTATUS;
+    pub fn CmUnRegisterCallback(cookie: i64) -> NTSTATUS;
+    pub fn CmCallbackGetKeyObjectIDEx(cookie: *const i64, object: Ptr, id: *mut usize, name: *mut *const UNICODE_STRING, flags: u32) -> NTSTATUS;
+    pub fn CmCallbackReleaseKeyObjectIDEx(name: *const UNICODE_STRING);
+    pub fn ExGetPreviousMode() -> i8;
     pub fn KeBugCheckEx(code: u32, a: usize, b: usize, c: usize, d: usize) -> !;
     /// copy.c: copies between the kernel and a program's memory; a bad address is an error, not a crash.
     pub fn pcb_copy(to: *mut u8, from: *const u8, size: usize, from_program: i32) -> NTSTATUS;

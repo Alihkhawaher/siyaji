@@ -2,6 +2,7 @@
 //! It can't switch the protection off. That is the service's.
 
 use crate::ask::Asker;
+use crate::facts::{self, Facts};
 use crate::link::{Known, Link, Watch, PIPE};
 use crate::log::{rows, Row};
 use crate::places::{Env, Worth};
@@ -19,8 +20,10 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// To the window's ear: show this log line.
+/// To the window's ear: show this log line, or what this app asked for.
 pub const SHOW_LINE: u32 = WM_APP + 1;
+/// To the window's ear: show what this app may know about the PC.
+pub const SHOW_FACTS: u32 = WM_APP + 4;
 const ICON: u32 = WM_APP + 2;
 const CHANGED: u32 = WM_APP + 3;
 const ASK_TIMER: usize = 2;
@@ -48,12 +51,23 @@ pub fn state_line(k: &Known) -> String {
     }
 }
 
-/// A notification: title, text, the log line it opens.
+/// What the window opens on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Show {
+    /// a line of the log; 0: only the window
+    Line(u64),
+    /// what this app asked for
+    Asked(u64),
+    /// what this app may know about the PC
+    Facts(u64),
+}
+
+/// A notification: title, text, what a click on it opens.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Note {
     pub title: String,
     pub text: String,
-    pub line: u64,
+    pub show: Show,
 }
 
 /// Decides what to tell: only "worth a look", only for apps that want it, the first at once, then one an hour with everything since.
@@ -95,14 +109,22 @@ fn note(list: &mut [Row]) -> Note {
         let names: Vec<&str> = list.iter().take(2).map(|r| r.place.name.as_str()).collect();
         let more = if list.len() > 2 { f("note-more", &[("n", &(list.len() - 2).to_string())]) } else { String::new() };
         let all = if list.iter().all(|r| r.refused) { t("note-all-refused") } else { t("note-not-all-refused") };
-        return Note { title: f("note-many", &[("app", &r.name), ("n", &list.len().to_string())]), text: format!("{}{more}. {all}", names.join(t("comma"))), line: r.n };
+        return Note { title: f("note-many", &[("app", &r.name), ("n", &list.len().to_string())]), text: format!("{}{more}. {all}", names.join(t("comma"))), show: Show::Line(r.n) };
     }
     let did = if r.refused { f("note-refused", &[("times", &times(r.times))]) } else { f("note-monitored", &[("app", &r.name)]) };
     if r.worth == Some(Worth::Leads) || r.worth == Some(Worth::Tracker) {
         let to = f("note-leads", &[("name", &r.place.name), ("end", r.leads_to.as_deref().unwrap_or(&r.place.name))]);
-        return Note { title: f("note-other-company", &[("app", &r.name)]), text: format!("{to} {did}"), line: r.n };
+        return Note { title: f("note-other-company", &[("app", &r.name)]), text: format!("{to} {did}"), show: Show::Line(r.n) };
     }
-    Note { title: f("note-one", &[("app", &r.name), ("place", &r.place.name)]), text: did, line: r.n }
+    Note { title: f("note-one", &[("app", &r.name), ("place", &r.place.name)]), text: did, show: Show::Line(r.n) }
+}
+
+/// Facts about this PC that this app was refused for the first time.
+fn facts_note(facts: &Facts, app: u64, name: &str, new: &[String]) -> Note {
+    let names: Vec<&str> = new.iter().filter_map(|f| facts.fact(f)).map(|f| f.name()).collect();
+    let more = if names.len() > 3 { f("note-more", &[("n", &(names.len() - 3).to_string())]) } else { String::new() };
+    let list = names[..names.len().min(3)].join(t("comma")) + &more;
+    Note { title: f("note-facts", &[("app", name)]), text: f("note-facts-text", &[("facts", &list)]), show: Show::Facts(app) }
 }
 
 struct Tray {
@@ -115,11 +137,12 @@ struct Tray {
     was_loaded: Option<bool>,
     quiet_until: Option<Instant>,
     /// what a click on the last notification opens
-    click: u64,
+    click: Show,
     icons: HashMap<u8, HICON>,
     updated: HashMap<u64, i64>,
     looked: Option<Instant>,
     asker: Asker,
+    facts: facts::News,
     /// the open window of "Ask me"
     question: Option<std::process::Child>,
 }
@@ -172,7 +195,7 @@ impl Tray {
         d.dwInfoFlags = NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME | NIIF_NONE;
         put(&mut d.szInfoTitle, &n.title);
         put(&mut d.szInfo, &n.text);
-        self.click = n.line;
+        self.click = n.show;
         unsafe {
             let _ = Shell_NotifyIconW(NIM_MODIFY, &d);
         }
@@ -199,6 +222,26 @@ impl Tray {
         }
     }
 
+    /// Tells when an app was refused a fact for the first time. Always, as the filter's end: it isn't an unusual request, it is Siyaji's own doing.
+    fn tell_facts(&mut self) {
+        if self.quiet_until.is_some_and(|t| t > Instant::now()) || !self.demo && win::quiet() {
+            return;
+        }
+        let k = self.watch.known();
+        // without the user's file nobody knows what was told before
+        let (Some(facts), Some(r), Some(mine)) = (k.facts(), &k.rules, &k.mine) else { return };
+        let new = self.facts.look(facts, r, mine, crate::ui::now());
+        let notes: Vec<Note> = new.iter().map(|(app, new)| facts_note(facts, *app, r.app(*app).map_or("?", rules::name), new)).collect();
+        drop(k);
+        notes.iter().for_each(|n| self.tell(n));
+        if !new.is_empty() {
+            let w = self.watch.clone();
+            std::thread::spawn(move || {
+                let _ = w.link.change_mine(|m| new.iter().fold(m.clone(), |m, (app, facts)| facts::mark(&m, *app, facts, "told")));
+            });
+        }
+    }
+
     fn changed(&mut self) {
         if let Some(m) = &self.watch.known().mine {
             crate::text::set_language(m["language"].as_str().unwrap_or(""));
@@ -210,7 +253,7 @@ impl Tray {
         }
         let loaded = k.filter_loaded();
         if self.was_loaded.replace(loaded) == Some(true) && !loaded {
-            self.tell(&Note { title: t("note-stopped").into(), text: t("note-stopped-text").into(), line: 0 });
+            self.tell(&Note { title: t("note-stopped").into(), text: t("note-stopped-text").into(), show: Show::Line(0) });
         }
         // the first look at the whole log is not news
         if !k.caught_up || (k.turn == self.turn && self.notes.waiting.values().all(Vec::is_empty)) {
@@ -239,13 +282,18 @@ impl Tray {
 }
 
 /// Opens the window, or brings the open one to the front.
-fn open_window(demo: bool, line: u64) {
-    if win::tell_window(line, 0) {
+fn open_window(demo: bool, show: Show) {
+    if win::tell_window(show) {
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
     let mut c = std::process::Command::new(exe);
-    c.args(["--line", &line.to_string()]);
+    let (name, n) = match show {
+        Show::Line(n) => ("--line", n),
+        Show::Asked(n) => ("--asked", n),
+        Show::Facts(n) => ("--facts", n),
+    };
+    c.args([name, &n.to_string()]);
     if demo {
         c.arg("--demo");
     }
@@ -263,13 +311,16 @@ unsafe extern "system" fn tray_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
     });
     match m {
         CHANGED => with(&mut |t| t.changed()),
-        WM_TIMER if wp.0 == ASK_TIMER => with(&mut |t| t.ask()),
+        WM_TIMER if wp.0 == ASK_TIMER => with(&mut |t| {
+            t.ask();
+            t.tell_facts();
+        }),
         WM_TIMER => with(&mut |t| t.changed()),
         ICON => {
-            let (mut demo, mut click) = (false, 0);
+            let (mut demo, mut click) = (false, Show::Line(0));
             with(&mut |t| (demo, click) = (t.demo, t.click));
             match lp.0 as u32 {
-                WM_LBUTTONUP => open_window(demo, 0),
+                WM_LBUTTONUP => open_window(demo, Show::Line(0)),
                 NIN_BALLOONUSERCLICK => open_window(demo, click),
                 WM_RBUTTONUP | WM_CONTEXTMENU => menu(h, demo),
                 _ => {}
@@ -314,7 +365,7 @@ fn menu(h: HWND, demo: bool) {
         let chosen = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | if crate::text::rtl() { TPM_LAYOUTRTL } else { TRACK_POPUP_MENU_FLAGS(0) }, p.x, p.y, None, h, None).0;
         let _ = DestroyMenu(m);
         match chosen {
-            1 => open_window(demo, 0),
+            1 => open_window(demo, Show::Line(0)),
             2 => TRAY.with(|t| {
                 if let Some(t) = t.borrow_mut().as_mut() {
                     t.quiet_until = (!quiet).then(|| Instant::now() + AN_HOUR);
@@ -372,7 +423,7 @@ pub fn run(demo: bool) {
     }
     TRAY.with(|t| {
         let env = if demo { Env::demo() } else { Env::real() };
-        let mut tray = Tray { window, watch, env, demo, notes: Notes::default(), turn: 0, was_loaded: None, quiet_until: None, click: 0, icons: HashMap::new(), updated: HashMap::new(), looked: None, asker: Asker::default(), question: None };
+        let mut tray = Tray { window, watch, env, demo, notes: Notes::default(), turn: 0, was_loaded: None, quiet_until: None, click: Show::Line(0), icons: HashMap::new(), updated: HashMap::new(), looked: None, asker: Asker::default(), facts: Default::default(), question: None };
         tray.show(NIM_ADD);
         *t.borrow_mut() = Some(tray);
     });
@@ -384,21 +435,21 @@ pub fn run(demo: bool) {
     messages();
 }
 
-type Heard = Box<dyn Fn(u64, u64) + Send>;
+type Heard = Box<dyn Fn(Show) + Send>;
 static EAR: Mutex<Option<Heard>> = Mutex::new(None);
 
 unsafe extern "system" fn ear_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if m == SHOW_LINE {
+    if m == SHOW_LINE || m == SHOW_FACTS {
         if let Some(f) = EAR.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            f(wp.0 as u64, lp.0 as u64);
+            f(if m == SHOW_FACTS { Show::Facts(lp.0 as u64) } else if lp.0 > 0 { Show::Asked(lp.0 as u64) } else { Show::Line(wp.0 as u64) });
         }
         return LRESULT(0);
     }
     DefWindowProcW(h, m, wp, lp)
 }
 
-/// The open window hears here which log line to show, or what which app asked for.
-pub fn listen(heard: impl Fn(u64, u64) + Send + 'static) {
+/// The open window hears here what to show.
+pub fn listen(heard: impl Fn(Show) + Send + 'static) {
     *EAR.lock().unwrap() = Some(Box::new(heard));
     std::thread::spawn(|| {
         if hidden_window(w!("pcbash-settings-ear"), Some(ear_proc)).is_some() {
@@ -436,6 +487,19 @@ mod tests {
         assert_eq!(later.len(), 1);
         assert!(later[0].title.contains('3') && later[0].text.contains("GPG"), "{later:?}");
         assert!(n.look(&of(&d), &only_claude, t0 + Duration::from_secs(9000)).is_empty());
+    }
+
+    #[test]
+    fn refused_facts_are_one_note() {
+        let d = Facts::parse(&Demo::new(1_800_000_000).answer(&serde_json::json!({ "do": "facts" }))).unwrap();
+        let ids = ["hosts-file", "connections", "printers", "sound", "usb"].map(String::from);
+        let one = facts_note(&d, 1, "Claude", &ids[..1]);
+        assert_eq!((one.title.as_str(), one.show), ("Claude asked about this PC", Show::Facts(1)));
+        assert!(one.text.starts_with("Refused: The hosts file"), "{}", one.text);
+        let many = facts_note(&d, 1, "Claude", &ids).text;
+        assert!(many.contains("Open connections, Printers and 2 more"), "{many}");
+        crate::text::set_language_here("ar");
+        assert!(facts_note(&d, 1, "Claude", &ids).text.contains("الطابعات"));
     }
 
     #[test]

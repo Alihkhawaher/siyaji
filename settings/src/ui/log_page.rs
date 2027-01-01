@@ -22,9 +22,15 @@ impl App {
         }
         ui.label(bold(t("log"), BIG));
         say(ui, t("log-text"));
+        if self.known.facts().is_some() && matches!(self.filter.tab, Tab::All | Tab::Facts) {
+            soft(ui, t("log-facts"));
+        }
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
-            for (tab, word) in [(Tab::All, t("tab-all")), (Tab::Worth, t("tab-worth")), (Tab::Files, t("tab-files")), (Tab::Network, t("network"))] {
+            for (tab, word) in [(Tab::All, t("tab-all")), (Tab::Worth, t("tab-worth")), (Tab::Files, t("tab-files")), (Tab::Network, t("network")), (Tab::Facts, t("tab-facts"))] {
+                if tab == Tab::Facts && self.known.facts().is_none() {
+                    continue;
+                }
                 let on = self.filter.tab == tab;
                 let l = look(ui.ctx());
                 let b = egui::Button::selectable(on, if on { bold(word, theme::BODY).color(l.accent) } else { RichText::new(word) }).min_size(Vec2::new(0.0, 36.0));
@@ -132,7 +138,7 @@ impl App {
                         ui.add_space(3.0);
                         match &r.leads_to {
                             Some(e) => path(ui, &format!("{} → {e}", r.place.path)),
-                            None => path(ui, if r.paths.len() == 1 { &r.paths[0] } else { &r.place.path }),
+                            None => path(ui, if r.fact || r.paths.len() == 1 { &r.paths[0] } else { &r.place.path }),
                         }
                     });
                 });
@@ -223,7 +229,7 @@ impl App {
         ui.add(egui::Label::new(bold(format!("{} {} {}", r.name, did(&r.what), r.place.name), BIG)).wrap());
         say(ui, format!("{}. {}.", capital(&when(r.time, now())), capital(&times(r.times))));
         ui.add_space(4.0);
-        for p in r.paths.iter().take(20) {
+        for p in r.paths.iter().filter(|p| !p.is_empty()).take(20) {
             path(ui, p);
         }
         if r.paths.len() > 20 {
@@ -236,6 +242,7 @@ impl App {
         let app = [("app", r.name.as_str())];
         let happened = match (r.net, r.refused) {
             _ if r.what == "run" => t("happened-run").into(),
+            (_, false) if r.fact => f("happened-fact", &app),
             (false, true) => t("happened-refused").into(),
             (false, false) => f("happened-monitor", &app),
             (true, true) => t("happened-net-refused").into(),
@@ -264,6 +271,12 @@ impl App {
         });
         ui.add_space(12.0);
         let Some(a) = self.draft.app(r.app).cloned() else { return };
+        if r.fact {
+            if button(ui, &f("open-facts", &app)) {
+                self.go(Page::Facts(r.app));
+            }
+            return;
+        }
         if r.net || r.what == "run" || r.place.group == 6 {
             if button(ui, &f("open-app-page", &app)) {
                 self.go(Page::App(r.app));
@@ -323,7 +336,7 @@ fn badge_of(ui: &mut Ui, r: &Row) {
     if r.refused {
         badge(ui, Sign::Refused, t("refused"));
     } else {
-        badge(ui, Sign::Allowed, t("not-refused"));
+        badge(ui, Sign::Allowed, if r.fact { t("written-down") } else { t("not-refused") });
     }
 }
 

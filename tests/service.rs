@@ -1,6 +1,6 @@
 //! The service with a stand-in for the driver: no administrator rights, nothing installed. Its pipes have names of their own.
 #![cfg(windows)]
-use pcbash::filter::{Line, Res};
+use pcbash::filter::{Asked, Line, Res};
 use pcbash::protocol::{self, Client, LogLine, Request, Status};
 use pcbash::service::{command, win, Gate, Server, Setup, Wire};
 use serde_json::json;
@@ -12,6 +12,12 @@ static FENCED: AtomicU32 = AtomicU32::new(0);
 static FAILS: AtomicBool = AtomicBool::new(false);
 static RULES: Mutex<Vec<u8>> = Mutex::new(vec![]);
 static RUNS: Mutex<()> = Mutex::new(()); // the stand-in is there once
+
+static FACTS: Mutex<Vec<u8>> = Mutex::new(vec![]);
+static QUESTIONS: Mutex<Vec<Asked>> = Mutex::new(vec![]);
+static FENCED_AS: AtomicU32 = AtomicU32::new(0);
+/// The program that the stand-in says is a command for app 8
+static COMMAND_OF: AtomicU32 = AtomicU32::new(0);
 
 struct Fake;
 impl Gate for Fake {
@@ -25,14 +31,28 @@ impl Gate for Fake {
     fn log(&self) -> Res<Vec<Line>> {
         Ok(vec![])
     }
-    fn fence(&self, pid: u32, _: u32) -> Res<()> {
+    fn fence(&self, pid: u32, app: u32) -> Res<()> {
         FENCED.store(pid, SeqCst);
+        FENCED_AS.store(app, SeqCst);
         if FAILS.load(SeqCst) { Err("made-up refusal".into()) } else { Ok(()) }
     }
     fn app_of(&self, pid: u32) -> Res<Option<u32>> {
         match ASKED.load(SeqCst) {
             0 => Err("a filter that doesn't know the question".into()),
             p => Ok(Some(9).filter(|_| p == pid)),
+        }
+    }
+    fn set_facts(&self, r: &[u8]) -> Res<()> {
+        *FACTS.lock().unwrap() = r.to_vec();
+        Ok(())
+    }
+    fn asked(&self) -> Res<Vec<Asked>> {
+        Ok(std::mem::take(&mut *QUESTIONS.lock().unwrap()))
+    }
+    fn facts_of(&self, pid: u32) -> Res<Option<u32>> {
+        match COMMAND_OF.load(SeqCst) {
+            0 => self.app_of(pid),
+            p => Ok(Some(8).filter(|_| p == pid)),
         }
     }
 }
@@ -93,7 +113,7 @@ fn server(name: &str, filter: fn() -> Res<Box<dyn Gate>>) -> Box1 {
     let dir = std::env::temp_dir().join(&id);
     let pipe = format!(r"\\.\pipe\{id}");
     let users = || vec![std::env::vars().map(|(k, v)| (k.to_uppercase(), v)).collect()];
-    let s = Server::new(Setup { dir: dir.clone(), pipe: pipe.clone(), command_pipe: pipe.clone() + "-c", pcbash: env!("CARGO_BIN_EXE_pcbash").into(), filter, network: net, network_off: || Ok(()), users }).unwrap();
+    let s = Server::new(Setup { dir: dir.clone(), pipe: pipe.clone(), command_pipe: pipe.clone() + "-c", pcbash: env!("CARGO_BIN_EXE_pcbash").into(), filter, network: net, network_off: || Ok(()), users, country: || "SA".into() }).unwrap();
     s.refresh();
     s.listen().unwrap();
     Box1(s, pipe, dir)
@@ -237,6 +257,81 @@ fn the_command_runs_and_is_written_down() {
     assert!(lines[0]["command"].as_str().unwrap().contains("ä out") && lines[1]["path"] == f && !lines[2]["command"].as_str().unwrap().contains("two"));
 }
 
+/// What the stand-in was told to do with a fact: 1 write down, 2 refuse. Empty: it has no rule for it.
+fn told(value: &str) -> Vec<u16> {
+    let w: Vec<u16> = FACTS.lock().unwrap().chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let (mut at, mut out) = (0, vec![]);
+    while at < w.len() {
+        let (k, v) = (w[at + 3] as usize / 2, w[at + 4] as usize / 2);
+        if String::from_utf16_lossy(&w[at + 6 + k..at + 6 + k + v]) == value {
+            out.push(w[at + 2]);
+        }
+        at += 6 + k + v;
+    }
+    out.dedup();
+    out
+}
+
+#[test]
+fn region_and_consent_decide_what_the_filter_refuses() {
+    let _one = RUNS.lock().unwrap();
+    let b = server("facts", || Ok(Box::new(Fake)));
+    let rules = |r: serde_json::Value| {
+        std::fs::write(b.2.join("rules.json"), r.to_string()).unwrap();
+        b.0.refresh();
+    };
+    let app = |consent: serde_json::Value| json!([{"id": 1, "name": "A", "program": "C:\\No-such\\a.exe", "consent": consent}]);
+    rules(json!({"apps": app(json!(null))}));
+    assert_eq!(told("MACHINEGUID"), [1], "Windows says Saudi Arabia: it must be told");
+    rules(json!({"region": "EU", "apps": app(json!(null))}));
+    assert_eq!(told("MACHINEGUID"), [2]);
+    rules(json!({"region": "EU", "apps": app(json!({"machine-guid": true}))}));
+    assert_eq!(told("MACHINEGUID"), [1]);
+
+    let mut name = [0u16; 260];
+    "KEY".encode_utf16().enumerate().for_each(|(i, c)| name[i] = c);
+    let bios = pcbash::facts::Points::new().list.iter().position(|p| p.id == "bios").unwrap() as u16;
+    QUESTIONS.lock().unwrap().push(Asked { time: 134_432_484_600_000_000, pid: 0, more: 2, app: 1, fact: bios, kind: 1, length: 3, name });
+    b.0.collect();
+    let (l, _) = b.0.log.read(0, 10);
+    assert_eq!((&l[0]["part"], &l[0]["fact"], &l[0]["refused"], &l[0]["times"], &l[0]["path"], &l[0]["name"]), (&json!("fact"), &json!("bios"), &json!(true), &json!(3), &json!("KEY"), &json!("A")));
+    let f = Client::connect(&b.1).unwrap().ask(&Request::Facts).unwrap();
+    assert_eq!((&f["region"], &f["chosen"], &f["suggested"], &f["state"]), (&json!("EU"), &json!(true), &json!("Saudi Arabia"), &json!("loaded")));
+    let one = f["apps"][0]["facts"].as_array().unwrap().iter().find(|x| x["id"] == "bios").unwrap();
+    assert_eq!((&one["answer"], &one["refused"], &f["apps"][0]["count"]), (&json!("no-consent"), &json!(3), &json!(1)));
+    rules(json!({"apps": []}));
+    assert!(FACTS.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_command_counts_for_the_app_that_asked() {
+    let _one = RUNS.lock().unwrap();
+    let b = server("for-app", || Ok(Box::new(Fake)));
+    FENCED_AS.store(0, SeqCst);
+    assert_eq!(pcbash(&b, &["--ps", "exit 4"], b"").0, Ok(4));
+    assert_eq!(FENCED_AS.load(SeqCst), 0, "nobody is fenced in: nothing to mark");
+    ASKED.store(std::process::id(), SeqCst);
+    assert_eq!(pcbash(&b, &["--ps", "exit 5"], b"").0, Ok(5));
+    assert_eq!(FENCED_AS.load(SeqCst), 0x1_0009);
+    // a command that calls pcbash again: it is not fenced in, but it still asks for the app
+    COMMAND_OF.store(std::process::id(), SeqCst);
+    assert_eq!(pcbash(&b, &["--ps", "exit 7"], b"").0, Ok(7));
+    COMMAND_OF.store(0, SeqCst);
+    assert_eq!(FENCED_AS.load(SeqCst), 0x1_0008);
+    FAILS.store(true, SeqCst);
+    let r = pcbash(&b, &["--ps", "exit 6"], b"").0;
+    FAILS.store(false, SeqCst);
+    ASKED.store(0, SeqCst);
+    assert!(r.as_ref().is_err_and(|e| e.contains("made-up refusal")), "it ran without the mark: {r:?}");
+}
+
+#[test]
+fn without_the_filter_the_facts_say_why() {
+    let b = server("facts-none", no_filter);
+    let f = Client::connect(&b.1).unwrap().ask(&Request::Facts).unwrap();
+    assert!(f["state"].as_str().unwrap().contains("not installed") && f["regions"].as_array().unwrap().len() == 8 && f["apps"] == json!([]));
+}
+
 #[test]
 fn a_large_output_and_input_arrive_whole() {
     let b = server("large", no_filter);
@@ -262,7 +357,7 @@ fn a_broken_rules_file_does_not_empty_the_filter() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("rules.json"), "{ half").unwrap();
     *RULES.lock().unwrap() = b"of an earlier service".to_vec();
-    let s = Server::new(Setup { dir: dir.clone(), pipe: String::new(), command_pipe: String::new(), pcbash: PathBuf::new(), filter: || Ok(Box::new(Fake)), network: net, network_off: || Ok(()), users: Vec::new }).unwrap();
+    let s = Server::new(Setup { dir: dir.clone(), pipe: String::new(), command_pipe: String::new(), pcbash: PathBuf::new(), filter: || Ok(Box::new(Fake)), network: net, network_off: || Ok(()), users: Vec::new, country: String::new }).unwrap();
     s.refresh();
     assert_eq!(*RULES.lock().unwrap(), b"of an earlier service");
     assert!(s.status().problems[0].contains("can't be read"), "{:?}", s.status().problems);

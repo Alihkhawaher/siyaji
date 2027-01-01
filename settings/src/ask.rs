@@ -82,7 +82,7 @@ impl Asker {
                 one.waiting.clear();
                 continue;
             }
-            for l in lines.iter().rev().take_while(|l| l.n > seen).filter(|l| l.app == id && l.refused && !l.net && !l.command && !l.run) {
+            for l in lines.iter().rev().take_while(|l| l.n > seen).filter(|l| l.app == id && l.refused && !l.net && !l.command && !l.run && !l.fact) {
                 let Some(place) = askable(env, &l.target, &l.name) else { continue };
                 one.last_new = one.last_new.max(l.time);
                 let wanted = input.is_some_and(|(app, t)| app == id && (l.time - t).abs() <= WANTED);
@@ -197,7 +197,7 @@ mod tests {
             t
         }
         fn line(&mut self, time: i64, path: &str) {
-            self.lines.push(Line { n: self.lines.len() as u64 + 1, time, app: 1, name: "Claude".into(), net: false, command: false, run: false, what: "read".into(), target: path.into(),
+            self.lines.push(Line { n: self.lines.len() as u64 + 1, time, app: 1, name: "Claude".into(), net: false, command: false, run: false, fact: false, what: "read".into(), target: path.into(),
                 address: String::new(), leads_to: None, refused: true, times: 1 });
         }
         fn look(&mut self, now: i64, input: Option<i64>) -> Option<Vec<String>> {

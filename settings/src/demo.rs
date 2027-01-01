@@ -12,6 +12,12 @@ pub struct Demo {
     pub admin: bool,
     /// true: nobody answers
     pub dead: bool,
+    /// true: a service from before, which doesn't know the telling facts
+    pub old: bool,
+    /// whose rules count by Windows' setting
+    pub suggested: String,
+    /// "loaded", or why no fact is refused
+    pub facts: String,
 }
 
 pub const U: &str = "C:\\Users\\sam";
@@ -24,7 +30,7 @@ impl Default for Demo {
 
 impl Demo {
     pub fn empty() -> Demo {
-        Demo { rules: json!({ "version": 1, "apps": [] }), lines: vec![], filter: "loaded".into(), mine: json!({}), admin: true, dead: false }
+        Demo { rules: json!({ "version": 1, "apps": [] }), lines: vec![], filter: "loaded".into(), mine: json!({}), admin: true, dead: false, old: false, suggested: "Saudi Arabia".into(), facts: "loaded".into() }
     }
 
     pub fn new(now: i64) -> Demo {
@@ -88,6 +94,22 @@ impl Demo {
         ] {
             d.net(now - ago * 60, app, host, end, address, refused, times);
         }
+        const NT: &str = "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+        const TCP: &str = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters";
+        for (ago, app, fact, path, refused, times) in [
+            (1502, 1, "windows-version", format!("{NT} > CurrentBuild"), false, 6),
+            (1502, 1, "graphics", "HKLM\\SOFTWARE\\Microsoft\\DirectX".into(), false, 2),
+            (1501, 1, "machine-guid", "HKLM\\SOFTWARE\\Microsoft\\Cryptography > MachineGuid".into(), false, 2),
+            (1501, 1, "bios", "HKLM\\HARDWARE\\DESCRIPTION\\System\\BIOS > SystemManufacturer".into(), false, 1),
+            (1500, 1, "antivirus", "HKLM\\SOFTWARE\\Microsoft\\Windows Defender".into(), false, 1),
+            (1473, 2, "network-cards", format!("{TCP}\\Interfaces\\{{1}}"), false, 8),
+            (59, 1, "machine-guid", "HKLM\\SOFTWARE\\Microsoft\\Cryptography > MachineGuid".into(), false, 1),
+            (26, 1, "network-cards", format!("{TCP}\\Interfaces\\{{1}}"), true, 12),
+            (25, 1, "installed-programs", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall".into(), true, 1),
+            (24, 1, "system-report", "C:\\Windows\\System32\\systeminfo.exe".into(), true, 1),
+        ] {
+            d.fact(now - ago * 60, app, fact, &path, refused, times);
+        }
         for (ago, what) in [(200, "started"), (196, "ended")] {
             d.lines.push(json!({ "n": 0, "time": Demo::time(now - ago * 60), "app": 60001, "name": "setup.exe", "pid": 812, "part": "run", "what": what, "path": "", "refused": false, "times": 1 }));
         }
@@ -107,6 +129,61 @@ impl Demo {
     pub fn file(&mut self, time: i64, app: u64, what: &str, path: &str, refused: bool, times: u64) {
         let n = self.lines.len() + 1;
         self.lines.push(json!({ "n": n, "time": Demo::time(time), "app": app, "name": self.name(app), "pid": 4711, "part": "file", "what": what, "path": path, "refused": refused, "times": times }));
+    }
+
+    pub fn fact(&mut self, time: i64, app: u64, fact: &str, path: &str, refused: bool, times: u64) {
+        let n = self.lines.len() + 1;
+        self.lines.push(json!({ "n": n, "time": Demo::time(time), "app": app, "name": self.name(app), "pid": 4711, "part": "fact", "what": "asked", "fact": fact, "path": path, "refused": refused, "times": times }));
+    }
+
+    /// The answer to "facts", from the service's own list and the made-up log.
+    fn facts(&self) -> Value {
+        static LIST: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+        let list = LIST.get_or_init(|| serde_json::from_str(include_str!("../../src/facts/points.json")).expect("points.json"));
+        const GROUPS: [&str; 8] = ["basic", "id", "print", "security", "account", "network", "programs", "personal"];
+        let law: Vec<(&str, Vec<&str>)> = list["law"].as_object().unwrap().iter().filter(|l| l.0 != "about").map(|(r, l)| (r.as_str(), l.as_str().unwrap().split(' ').collect())).collect();
+        let chosen = self.rules["region"].as_str();
+        let region = chosen.unwrap_or(&self.suggested);
+        let strict = |i: usize| ["no", "ask", "tell", "ok"].into_iter().find(|w| law.iter().any(|l| l.1[i] == *w)).unwrap();
+        let rating = |group: &str| {
+            let i = GROUPS.iter().position(|g| *g == group).unwrap();
+            law.iter().find(|l| l.0 == region).map_or(strict(i), |l| l.1[i])
+        };
+        let points = list["points"].as_array().unwrap();
+        let counts = |p: &Value| p["group"] != "basic" && p["common"] != true;
+        let text = |v: &Value| v.as_str().unwrap().to_string();
+        let apps: Vec<Value> = self.rules["apps"].as_array().unwrap().iter().map(|a| {
+            let mut count = 0;
+            let facts: Vec<Value> = points.iter().map(|p| {
+                let (id, group) = (text(&p["id"]), text(&p["group"]));
+                let word = a["consent"][&id].as_bool().or(a["consent"][&group].as_bool());
+                let answer = match (word, rating(&group)) {
+                    (Some(true), _) => "allowed",
+                    (Some(false), _) => "said-no",
+                    _ if p["common"] == true => "allowed",
+                    (_, "ok") => "allowed",
+                    (_, "tell") => "told",
+                    (_, "ask") => "no-consent",
+                    _ => "not-acceptable",
+                };
+                let mut f = json!({ "id": id, "answer": answer });
+                let mine: Vec<&Value> = self.lines.iter().filter(|l| l["part"] == "fact" && l["app"] == a["id"] && l["fact"] == p["id"]).collect();
+                if let (Some(first), Some(last)) = (mine.first(), mine.last()) {
+                    let sum = |all: bool| mine.iter().filter(|l| all || l["refused"] == true).map(|l| l["times"].as_u64().unwrap()).sum::<u64>();
+                    (f["times"], f["first"], f["last"], f["refused"]) = (json!(sum(true)), first["time"].clone(), last["time"].clone(), json!(sum(false)));
+                    count += counts(p) as u64;
+                }
+                f
+            }).collect();
+            json!({ "id": a["id"], "count": count, "level": if count >= 15 { "device-check" } else if count >= 4 { "noticeable" } else { "ordinary" }, "facts": facts })
+        }).collect();
+        let facts: Vec<Value> = points.iter().map(|p| {
+            // questions to WMI and looks into another program can't be refused
+            let (all, no) = p["match"].as_array().unwrap().iter().fold((0, 0), |(all, no), m| (all + 1, no + ["wmi:", "program:"].iter().any(|k| text(m).starts_with(k)) as usize));
+            json!({ "id": p["id"], "group": p["group"], "name": p["name"], "ar": p["ar"], "counts": counts(p), "refusable": if no == 0 { "yes" } else if no < all { "partly" } else { "no" } })
+        }).collect();
+        json!({ "ok": true, "region": region, "chosen": chosen.is_some(), "suggested": self.suggested, "regions": law.iter().map(|l| l.0).collect::<Vec<_>>(), "state": self.facts, "levels": [4, 15],
+            "groups": GROUPS.iter().map(|g| json!({ "id": g, "name": list["groups"][g], "ar": list["groups-ar"][g], "rating": rating(g) })).collect::<Vec<_>>(), "facts": facts, "apps": apps })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -136,6 +213,7 @@ impl Demo {
         match q["do"].as_str() {
             Some("status") => json!({ "ok": true, "filter": self.filter, "filter-code": if self.filter == "loaded" { "loaded" } else { "not-signed" }, "apps": [{ "id": 1, "running": 3 }, { "id": 2, "running": 2 }], "network": "loaded", "fenced": 9, "version": "demo", "problems": [] }),
             Some("rules") => json!({ "ok": true, "rules": self.rules }),
+            Some("facts") if !self.old => self.facts(),
             Some("mine") => json!({ "ok": true, "mine": self.mine }),
             Some("set-mine") => {
                 self.mine = q["mine"].clone();
@@ -145,7 +223,21 @@ impl Demo {
             Some("set-rules") if q["rules"]["revision"].is_u64() && q["rules"]["revision"] != self.rules["revision"] => no("changed"),
             Some("set-rules") => {
                 let n = self.rules["revision"].as_u64().unwrap_or(0) + 1;
-                self.rules = q["rules"].clone();
+                let old = std::mem::replace(&mut self.rules, q["rules"].clone());
+                // what a program leaves out because it doesn't know it stays, as at the service
+                let keep = |old: &Value, new: &mut Value| {
+                    for (k, v) in old.as_object().into_iter().flatten().filter(|(k, _)| !["apps", "folders", "never", "network"].contains(&k.as_str())) {
+                        if new.get(k).is_none() {
+                            new[k] = v.clone();
+                        }
+                    }
+                };
+                keep(&old, &mut self.rules);
+                for a in self.rules["apps"].as_array_mut().into_iter().flatten() {
+                    if let Some(o) = old["apps"].as_array().into_iter().flatten().find(|o| o["id"] == a["id"]) {
+                        keep(o, a);
+                    }
+                }
                 self.rules["revision"] = json!(n);
                 json!({ "ok": true })
             }
@@ -156,7 +248,7 @@ impl Demo {
                 let next = lines.last().map_or((self.lines.len() as u64 + 1).min(since.max(1)), |l| l["n"].as_u64().unwrap() + 1);
                 json!({ "ok": true, "lines": lines, "next": next })
             }
-            _ => no("unknown request"),
+            other => no(&format!("\"{}\" is not a request the service knows", other.unwrap_or(""))),
         }
     }
 }

@@ -32,7 +32,7 @@ Set-ItemProperty "$k\pcbash" Flags 0 -Type DWord
 
 # the made-up files
 $b = 'C:\pcbash-test'
-if (Test-Path $b) { cmd /c "rmdir $b\shared\junction" 2>&1 | Out-Null; Remove-Item $b -Recurse -Force }
+if (Test-Path $b) { if (Test-Path "$b\shared\junction") { cmd /c "rmdir $b\shared\junction" 2>&1 | Out-Null }; Remove-Item $b -Recurse -Force }
 foreach ($d in 'secret', 'shared', 'readonly') { New-Item -ItemType Directory "$b\$d" -Force | Out-Null; Set-Content "$b\$d\note.txt" 'made-up' }
 fsutil 8dot3name set C: 0 | Out-Null
 foreach ($f in 'a long name for a note.txt', 'overwrite.txt', 'delete.txt') { Set-Content "$b\secret\$f" 'made-up' }

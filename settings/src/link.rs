@@ -1,6 +1,6 @@
 //! The way to the service: one question, one answer, each a line of JSON. A thread asks again and again and keeps what it heard.
 
-use crate::{demo::Demo, log::Line, rules::Rules};
+use crate::{demo::Demo, facts::Facts, log::Line, rules::Rules};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -61,6 +61,13 @@ fn ask_pipe(name: &str, question: &Value) -> Result<Value, String> {
     serde_json::from_str(&line).map_err(|e| format!("the answer can't be read: {e}"))
 }
 
+#[derive(Clone, PartialEq, Debug)]
+pub enum NoFacts {
+    /// an older service that doesn't know the question
+    Old,
+    Error(String),
+}
+
 /// What the service last said.
 #[derive(Default, Clone)]
 pub struct Known {
@@ -70,6 +77,8 @@ pub struct Known {
     pub rules_error: Option<String>,
     /// the user's own small file at the service; None: this service has none
     pub mine: Option<Value>,
+    /// the telling facts, or why the service doesn't say. None: not asked yet
+    pub facts: Option<Result<Facts, NoFacts>>,
     pub lines: Vec<Line>,
     /// counts up with every change, so the window knows when to work things out again
     pub turn: u64,
@@ -98,6 +107,9 @@ impl Known {
     }
     pub fn answering(&self) -> bool {
         matches!(&self.status, Some(Ok(_)))
+    }
+    pub fn facts(&self) -> Option<&Facts> {
+        self.facts.as_ref()?.as_ref().ok()
     }
     pub fn details(&self) -> String {
         match &self.status {
@@ -157,12 +169,22 @@ impl Watch {
         let status = self.link.ask(&json!({ "do": "status" }));
         let rules = if status.is_ok() { Some(self.link.ask(&json!({ "do": "rules" }))) } else { None };
         let mine = if status.is_ok() { self.link.ask(&json!({ "do": "mine" })).ok().map(|mut v| v["mine"].take()) } else { None };
+        let facts = status.is_ok().then(|| match self.link.ask(&json!({ "do": "facts" })) {
+            Ok(v) => Facts::parse(&v).ok_or(NoFacts::Old),
+            // as a service from before says it
+            Err(e) if e.contains("is not a request the service knows") => Err(NoFacts::Old),
+            Err(e) => Err(NoFacts::Error(e)),
+        });
         let mut k = self.known();
         let mut new = k.status.as_ref() != Some(&status);
         k.status = Some(status);
         if mine.is_some() {
             new |= k.mine != mine;
             k.mine = mine;
+        }
+        if facts.is_some() {
+            new |= k.facts != facts;
+            k.facts = facts;
         }
         match rules {
             Some(Ok(mut v)) => {

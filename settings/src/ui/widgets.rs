@@ -270,10 +270,15 @@ pub fn menu<T: PartialEq + Copy>(ui: &mut Ui, all: &[(T, &str, &str)], now: Opti
 }
 
 pub fn switch(ui: &mut Ui, on: bool, text: &str) -> bool {
+    switch_for(ui, on, text, text)
+}
+
+/// The same where many switches have one word: `about` tells a screen reader which one this is.
+pub fn switch_for(ui: &mut Ui, on: bool, text: &str, about: &str) -> bool {
     let l = look(ui.ctx());
     let galley = ui.painter().layout(text.into(), FontId::new(BODY, FontFamily::Proportional), l.text, ui.available_width() - 56.0);
     let (r, resp) = ui.allocate_exact_size(Vec2::new(galley.size().x + 56.0, galley.size().y.max(36.0)), Sense::click());
-    resp.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, text));
+    resp.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, about));
     let s = Rect::from_center_size(egui::pos2(r.left() + 20.0, r.center().y), Vec2::new(40.0, 20.0));
     let (fill, line, dot) = if on { (l.accent, l.accent, l.on_accent) } else { (l.panel, l.control_line, l.control_line) };
     ui.painter().rect(s, CornerRadius::same(10), fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);

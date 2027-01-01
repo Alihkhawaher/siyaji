@@ -2,6 +2,7 @@
 
 mod apps;
 mod asked;
+mod facts;
 mod log_page;
 pub mod picture;
 pub mod question;
@@ -9,12 +10,13 @@ mod widgets;
 
 use crate::apply::{self, Saved};
 use crate::demo::Demo;
-use crate::link::{Known, Link, Watch, PIPE};
+use crate::link::{Known, Link, NoFacts, Watch, PIPE};
 use crate::log::{rows, Filter, Row, Tab};
 use crate::places::{Ask, Env};
 use crate::raster::State;
 use crate::rules::{self, Answer, Mode, Rules};
 use crate::text::{count, f, t};
+use crate::tray::Show;
 use crate::theme::{self, bold, look, Sign, HEADING, TITLE as BIG};
 use crate::{tray, win};
 use eframe::egui::{self, Align, CentralPanel, Frame, Layout, Margin, Panel, RichText, Stroke, Ui, Vec2};
@@ -27,12 +29,10 @@ use widgets::*;
 pub const TITLE: &str = "Siyaji";
 const LIMITS: &str = "https://github.com/Alihkhawaher/siyaji#limits";
 
-#[derive(Default, Clone)]
+#[derive(Clone)]
 pub struct Start {
     pub demo: bool,
-    pub line: u64,
-    /// opens on what this app asked for
-    pub asked: u64,
+    pub show: Show,
     pub state: String,
     pub page: String,
     pub theme: String,
@@ -41,12 +41,20 @@ pub struct Start {
     pub size: Option<[f32; 2]>,
 }
 
+impl Default for Start {
+    fn default() -> Start {
+        Start { demo: false, show: Show::Line(0), state: String::new(), page: String::new(), theme: String::new(), scale: None, shot: None, size: None }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 enum Page {
     Apps,
     App(u64),
     /// what the app asked for; true: only what was refused in the last 15 minutes
     Asked(u64, bool),
+    /// what the app may know about this PC
+    Facts(u64),
     Log,
     Settings,
 }
@@ -60,6 +68,8 @@ enum Act {
     Forget(u64, String),
     /// the same on the page "What did it ask for?", where it isn't a rule yet
     Choose(String, Answer),
+    /// a yes for this fact or group of facts
+    Consent(u64, String),
     PickFolder(u64, bool),
     Close,
     SaveAndClose,
@@ -77,9 +87,7 @@ enum News {
     Program(PathBuf),
     /// how it went, and what was sent
     Saved(Saved, Box<Rules>),
-    ShowLine(u64),
-    /// what this app asked for
-    ShowAsked(u64),
+    Show(Show),
 }
 
 /// The page "What did it ask for?": its list stays as it was when it was opened.
@@ -123,6 +131,8 @@ pub struct App {
     filter: Filter,
     line: Option<u64>,
     asking: Option<Asking>,
+    /// the groups of facts that are open on the page
+    groups: Vec<String>,
     adding: Option<Adding>,
     question: Option<Question>,
     details: bool,
@@ -141,7 +151,7 @@ pub struct App {
 }
 
 pub fn run(start: Start) {
-    if !start.demo && win::tell_window(start.line, start.asked) {
+    if !start.demo && win::tell_window(start.show) {
         return;
     }
     if !start.demo && !tray::running() {
@@ -167,8 +177,8 @@ pub fn run(start: Start) {
         let make = move |cc: &eframe::CreationContext| {
             let a = App::new(&cc.egui_ctx, s);
             let (say, c) = (a.tell.clone(), cc.egui_ctx.clone());
-            tray::listen(move |n, app| {
-                let _ = say.send(if app > 0 { News::ShowAsked(app) } else { News::ShowLine(n) });
+            tray::listen(move |show| {
+                let _ = say.send(News::Show(show));
                 c.request_repaint();
             });
             Ok(Box::new(a) as Box<dyn eframe::App>)
@@ -193,6 +203,9 @@ impl App {
             match start.state.as_str() {
                 "stopped" => d.filter = "The file filter is not running: Windows did not accept its signature (577).".into(),
                 "dead" => d.dead = true,
+                "old" => d.old = true,
+                "answered" => d.rules["apps"][0]["consent"] = serde_json::json!({ "print": true, "sound": false, "antivirus": false }),
+                "elsewhere" => d.suggested = String::new(),
                 _ => {}
             }
             Link::Demo(Arc::new(Mutex::new(d)))
@@ -203,18 +216,19 @@ impl App {
         let watch = Watch::start(link, move || c.request_repaint());
         let (tell, news) = mpsc::channel();
         let page = match start.page.as_str() {
-            "log" | "worth" | "line" => Page::Log,
+            "log" | "worth" | "line" | "line-fact" => Page::Log,
             "app" => Page::App(1),
             "asked" => Page::Asked(2, false),
+            "facts" | "facts-open" | "facts-changed" | "facts-ask" => Page::Facts(1),
+            "facts-monitor" => Page::Facts(2),
             "settings" => Page::Settings,
-            _ if start.asked > 0 => Page::Asked(start.asked, false),
             _ => Page::Apps,
         };
         let mut a = App {
             watch, page, known: Known::default(), base: Rules::default(), draft: Rules::default(), rows: vec![], rows_turn: u64::MAX, updated: HashMap::new(), gone: vec![], restart: vec![], looked: None,
             env: if start.demo { Env::demo() } else { Env::real() },
             filter: Filter { tab: if start.page == "worth" { Tab::Worth } else { Tab::All }, app: None, days: 7, search: String::new() },
-            line: None, asking: None, adding: None, question: None, details: false, address: String::new(), address_error: false, saving: false, saved: None, close_after: false,
+            line: None, asking: None, groups: vec![], adding: None, question: None, details: false, address: String::new(), address_error: false, saving: false, saved: None, close_after: false,
             may_close: false, after_save: None, began: Instant::now(), fitted: false, shot_at: None, news, tell, start,
         };
         match a.start.page.as_str() {
@@ -222,10 +236,21 @@ impl App {
             "add2" => a.adding = Some(Adding { name: "Example Chat".into(), program: "C:\\Program Files\\Example Chat".into(), page: 2, ..Adding::new(true) }),
             _ => {}
         }
-        if a.start.line > 0 {
-            a.show_line(a.start.line);
+        if a.start.page == "facts-open" {
+            a.groups = ["id", "network", "personal"].map(String::from).into();
+        }
+        if a.start.show != Show::Line(0) {
+            a.show(a.start.show);
         }
         a
+    }
+
+    fn show(&mut self, what: Show) {
+        match what {
+            Show::Line(n) => self.show_line(n),
+            Show::Asked(app) => self.go(Page::Asked(app, false)),
+            Show::Facts(app) => self.go(Page::Facts(app)),
+        }
     }
 
     fn show_line(&mut self, n: u64) {
@@ -242,13 +267,8 @@ impl App {
             match n {
                 News::Folder(app, never, p) => self.folder_chosen(app, never, &p.display().to_string()),
                 News::Program(p) => self.program_chosen(&p.display().to_string()),
-                News::ShowLine(n) => {
-                    self.show_line(n);
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                }
-                News::ShowAsked(app) => {
-                    self.go(Page::Asked(app, false));
+                News::Show(what) => {
+                    self.show(what);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 }
@@ -268,6 +288,12 @@ impl App {
             if self.draft == self.base {
                 self.draft = r.clone();
                 self.base = r.clone();
+            }
+            if self.start.page == "facts-changed" && self.groups.is_empty() {
+                self.groups = ["print", "programs"].map(String::from).into();
+                self.set_consent(1, "programs", Some(true));
+                self.set_consent(1, "installed-programs", Some(false));
+                self.set_consent(1, "print", None);
             }
         }
         if !self.start.demo && self.looked.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
@@ -291,6 +317,17 @@ impl App {
         if let Some(m) = &self.known.mine {
             crate::log::apply_seen(&mut self.rows, m, &self.updated);
         }
+        if let Some(f) = self.known.facts() {
+            f.name_rows(&mut self.rows);
+        }
+        if self.start.page == "facts-ask" && self.question.is_none() {
+            if let Some(f) = self.known.facts().cloned() {
+                self.allow(&f, 1, "Claude", "keys");
+            }
+        }
+        if self.start.page == "line-fact" && self.line.is_none() {
+            self.line = self.rows.iter().find(|r| r.fact && !r.refused).map(|r| r.n);
+        }
         if self.start.page == "line" && self.line.is_none() {
             self.line = self.rows.iter().find(|r| r.place.path.ends_with(".ssh")).map(|r| r.n);
         }
@@ -301,7 +338,13 @@ impl App {
         if s == Saved::Yes {
             for a in sent.apps() {
                 let (id, old) = (rules::id(a), self.base.app(rules::id(a)));
-                if old != Some(a) && rules::mode(a) != Mode::Off && self.known.running(id) > Some(0) && !self.restart.contains(&id) {
+                // consent alone takes no protection away from an app that is fenced in already
+                let files = |a: &serde_json::Value| {
+                    let mut a = a.clone();
+                    a["consent"] = serde_json::Value::Null;
+                    a
+                };
+                if old.map(files) != Some(files(a)) && rules::mode(a) != Mode::Off && self.known.running(id) > Some(0) && !self.restart.contains(&id) {
                     self.restart.push(id);
                 }
             }
@@ -367,15 +410,22 @@ impl App {
 
     /// Keeps it at the service, in the user's own file: no administrator needed.
     fn mark_seen(&mut self, ctx: &egui::Context, places: &[(u64, String)]) {
+        let places = places.to_vec();
+        self.change_mine(ctx, move |m| crate::log::mark_seen(m, &places, now()));
+        if let Some(m) = &self.known.mine {
+            crate::log::apply_seen(&mut self.rows, m, &self.updated);
+        }
+    }
+
+    fn change_mine(&mut self, ctx: &egui::Context, change: impl Fn(&serde_json::Value) -> serde_json::Value + Send + 'static) {
         let Some(old) = &self.known.mine else { return };
-        let new = crate::log::mark_seen(old, places, now());
-        crate::log::apply_seen(&mut self.rows, &new, &self.updated);
+        let new = change(old);
         self.known.mine = Some(new.clone());
         // the thread that asks the service must not bring the old marks back
         self.watch.known().mine = Some(new);
-        let (w, c, places) = (self.watch.clone(), ctx.clone(), places.to_vec());
+        let (w, c) = (self.watch.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let _ = w.link.change_mine(|m| crate::log::mark_seen(m, &places, now()));
+            let _ = w.link.change_mine(change);
             if w.look() {
                 w.known().turn += 1;
             }
@@ -419,6 +469,7 @@ impl App {
                     a.answers.insert(path, what);
                 }
             }
+            Act::Consent(id, key) => self.set_consent(id, &key, Some(true)),
             Act::PickFolder(id, never) => self.pick_folder(ctx, id, never),
             Act::SaveAndClose => {
                 self.close_after = true;
@@ -481,7 +532,7 @@ impl App {
         let today = crate::log::day(now());
         let worth = self.rows.iter().filter(|r| r.worth.is_some() && !r.seen && today - crate::log::day(r.time) < 7).count();
         for (page, sign, word) in [(Page::Apps, Sign::Apps, t("apps")), (Page::Log, Sign::Log, t("log")), (Page::Settings, Sign::Settings, t("settings"))] {
-            let chosen = page == self.page || page == Page::Apps && matches!(self.page, Page::App(_) | Page::Asked(..));
+            let chosen = page == self.page || page == Page::Apps && matches!(self.page, Page::App(_) | Page::Asked(..) | Page::Facts(_));
             let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 40.0), egui::Sense::click());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, chosen, word));
             if chosen || resp.hovered() {
@@ -537,6 +588,7 @@ impl App {
         self.line = None;
         (self.address, self.address_error) = (String::new(), false);
         self.after_save = None;
+        self.groups.clear();
         self.page = page;
     }
 
@@ -683,6 +735,7 @@ impl App {
                 self.set_language(ui.ctx(), l);
             }
         }
+        self.region_panel(ui);
         panel(ui, |ui| {
             ui.label(bold(t("log"), HEADING));
             say(ui, t("log-stays"));
@@ -694,7 +747,7 @@ impl App {
         ui.add_space(16.0);
         panel(ui, |ui| {
             ui.label(bold(t("limits"), HEADING));
-            for x in ["limits-1", "limits-2", "limits-3"] {
+            for x in ["limits-1", "limits-2", "limits-3", "limits-4"] {
                 say(ui, t(x));
             }
             ui.add_space(4.0);
@@ -821,6 +874,7 @@ impl App {
                         Page::Apps => self.apps_page(ui),
                         Page::App(id) => self.app_page(ui, id),
                         Page::Asked(id, recent) => self.asked_page(ui, id, recent),
+                        Page::Facts(id) => self.facts_page(ui, id),
                         Page::Log => self.log_page(ui),
                         Page::Settings => self.settings_page(ui),
                     }

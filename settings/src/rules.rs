@@ -75,9 +75,20 @@ impl Rules {
         }
     }
 
+    /// Whose rules count for facts about this PC. Empty: the region Windows is set to.
+    pub fn region(&self) -> &str {
+        self.0["region"].as_str().unwrap_or("")
+    }
+
+    /// Empty: as Windows again. The service keeps a key that is left out, so that is written as null.
+    pub fn set_region(&mut self, name: &str) {
+        self.0["region"] = if name.is_empty() { Value::Null } else { json!(name) };
+    }
+
     /// How many single things differ from `old`, for "3 changes not saved".
     pub fn changes(&self, old: &Rules) -> usize {
-        let mut n = old.apps().iter().filter(|a| self.app(a["id"].as_u64().unwrap_or(0)).is_none()).count();
+        let mut n = (self.region() != old.region()) as usize;
+        n += old.apps().iter().filter(|a| self.app(a["id"].as_u64().unwrap_or(0)).is_none()).count();
         for a in self.apps() {
             let Some(b) = old.app(a["id"].as_u64().unwrap_or(0)) else {
                 n += 1;
@@ -87,6 +98,7 @@ impl Rules {
             n += (mode(a) != mode(b)) as usize + (net_mode(a) != net_mode(b)) as usize;
             let (fa, fb) = (folders(a), folders(b));
             n += fa.iter().filter(|x| !fb.contains(x)).count() + fb.iter().filter(|x| !fa.iter().any(|y| y.0 == x.0)).count();
+            n += consents(a).iter().filter(|(k, v)| consent(b, k) != Some(*v)).count() + consents(b).iter().filter(|(k, _)| consent(a, k).is_none()).count();
             for (x, y) in [(never(a), never(b)), (closed(a), closed(b)), (addresses(a), addresses(b))] {
                 n += x.iter().filter(|p| !y.contains(p)).count() + y.iter().filter(|p| !x.contains(p)).count();
             }
@@ -165,6 +177,28 @@ pub fn set_addresses(a: &mut Value, list: &[String]) {
     a["network"]["allow"] = json!(list);
 }
 
+fn consents(a: &Value) -> Vec<(String, bool)> {
+    a["consent"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.clone(), v.as_bool()?))).collect()
+}
+
+/// The user's word for a fact or a group of facts: yes, no, or none.
+pub fn consent(a: &Value, key: &str) -> Option<bool> {
+    a["consent"][key].as_bool()
+}
+
+/// None takes the answer back. The object stays, also when it is empty: what is left out the service keeps.
+pub fn set_consent(a: &mut Value, key: &str, word: Option<bool>) {
+    if !a["consent"].is_object() {
+        a["consent"] = json!({});
+    }
+    match word {
+        Some(w) => a["consent"][key] = json!(w),
+        None => {
+            a["consent"].as_object_mut().unwrap().shift_remove(key);
+        }
+    }
+}
+
 /// Takes a place out of every list, then puts it into the one that fits the answer. Paths as in the file, with `%...%`.
 pub fn answer(a: &mut Value, path: &str, what: Answer) {
     let same = |x: &Value| x.as_str().or(x["path"].as_str()).is_some_and(|p| p.eq_ignore_ascii_case(path));
@@ -224,6 +258,30 @@ mod tests {
         set_mode(r.app_mut(3).unwrap(), Mode::Monitor);
         assert_eq!(r.0["future"], 7);
         assert_eq!(r.app(3).unwrap()["odd"], json!([1]));
+    }
+
+    #[test]
+    fn consent_is_given_and_taken_back() {
+        let old = Rules(json!({ "version": 1, "region": "EU", "apps": [{ "id": 1, "name": "A", "program": "C:\\A", "odd": 5, "consent": { "later": "x", "bios": true } }, { "id": 2, "name": "B", "program": "C:\\B" }] }));
+        let mut r = old.clone();
+        let a = r.app_mut(1).unwrap();
+        set_consent(a, "id", Some(true));
+        set_consent(a, "bios", Some(false));
+        assert_eq!((consent(a, "id"), consent(a, "bios"), consent(a, "disks"), consent(a, "later")), (Some(true), Some(false), None, None));
+        assert_eq!(r.changes(&old), 2);
+        let a = r.app_mut(1).unwrap();
+        set_consent(a, "id", None);
+        set_consent(a, "bios", None);
+        assert_eq!((&a["consent"], &a["odd"]), (&json!({ "later": "x" }), &json!(5)), "what we don't know stays");
+        assert_eq!(r.changes(&old), 1);
+        let b = r.app_mut(2).unwrap();
+        set_consent(b, "id", None);
+        assert_eq!(b["consent"], json!({}), "sent empty, else the service would keep the old one");
+        r.set_region("UK");
+        assert_eq!((r.region(), r.changes(&old)), ("UK", 2));
+        r.set_region("");
+        assert_eq!((r.region(), &r.0["region"]), ("", &Value::Null));
+        assert!(r.0.as_object().unwrap().contains_key("region"), "left out would be kept");
     }
 
     #[test]

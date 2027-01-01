@@ -4,6 +4,7 @@
 pub mod apply;
 pub mod ask;
 pub mod demo;
+pub mod facts;
 pub mod link;
 pub mod log;
 pub mod places;

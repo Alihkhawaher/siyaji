@@ -401,7 +401,7 @@ pub struct Ask {
 pub fn asked<'a>(lines: impl Iterator<Item = &'a Line>, env: &Env, answered: &[String]) -> Vec<Ask> {
     let answered: Vec<String> = answered.iter().map(|p| env.full(p)).collect();
     let mut out: Vec<Ask> = vec![];
-    for l in lines.filter(|l| !l.net && !l.command && !l.run && !l.target.is_empty()) {
+    for l in lines.filter(|l| !l.net && !l.command && !l.run && !l.fact && !l.target.is_empty()) {
         if answered.iter().any(|p| inside(&l.target, p)) {
             continue;
         }
@@ -524,7 +524,7 @@ mod tests {
 
     #[test]
     fn unknown_places_get_their_deepest_common_folder() {
-        let l = |p: &str| Line { n: 1, time: 0, app: 1, name: "Claude".into(), net: false, command: false, run: false, what: "read".into(), target: p.into(), address: String::new(), leads_to: None, refused: false, times: 1 };
+        let l = |p: &str| Line { n: 1, time: 0, app: 1, name: "Claude".into(), net: false, command: false, run: false, fact: false, what: "read".into(), target: p.into(), address: String::new(), leads_to: None, refused: false, times: 1 };
         let lines = [l("C:\\Work\\site\\a\\1.txt"), l("C:\\Work\\site\\b"), l("C:\\Users\\sam\\Documents\\x.txt"), l("C:\\Users\\sam\\.ssh")];
         let a = asked(lines.iter(), &Env::demo(), &["%USERPROFILE%\\.ssh".into()]);
         assert_eq!(a.iter().map(|x| x.place.path.as_str()).collect::<Vec<_>>(), ["C:\\Users\\sam\\Documents", "C:\\Work\\site"]);
@@ -543,7 +543,7 @@ mod tests {
 
     #[test]
     fn names_that_lead_elsewhere() {
-        let l = |host: &str, end: Option<&str>| Line { n: 1, time: 0, app: 1, name: "Claude".into(), net: true, command: false, run: false, what: "connect".into(), target: host.into(), address: String::new(), leads_to: end.map(Into::into), refused: false, times: 1 };
+        let l = |host: &str, end: Option<&str>| Line { n: 1, time: 0, app: 1, name: "Claude".into(), net: true, command: false, run: false, fact: false, what: "connect".into(), target: host.into(), address: String::new(), leads_to: end.map(Into::into), refused: false, times: 1 };
         let w = |host, end| Worth::of(&l(host, end), &Place::address(host), false, false);
         assert_eq!(w("s-cdn.example.com", Some("b-0.hexagon-cdn.com")), Some(Worth::Tracker));
         assert_eq!(w("a.example.com", Some("edge.other.net")), Some(Worth::Leads));

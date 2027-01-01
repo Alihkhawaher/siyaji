@@ -290,6 +290,7 @@ impl App {
         });
         ui.add_space(16.0);
         self.network(ui, id, &a);
+        self.facts_panel(ui, id, &a);
 
         ui.label(bold(t("notifications"), HEADING));
         ui.scope(|ui| {
@@ -297,6 +298,9 @@ impl App {
                 self.draft.app_mut(id).unwrap()["notify"] = json!(!rules::notify(&a));
             }
             soft(ui, t("notify-text"));
+            if self.known.facts().is_some() {
+                soft(ui, f("notify-facts", &with));
+            }
         });
         ui.add_space(16.0);
         panel(ui, |ui| {

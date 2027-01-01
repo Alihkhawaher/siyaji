@@ -1,5 +1,6 @@
 //! The service: gives rules.json to the filter, writes its log, and answers on the pipe (docs/DESIGN.md).
 pub mod command;
+pub mod facts;
 pub mod files;
 pub mod host;
 pub mod link;
@@ -7,9 +8,10 @@ pub mod log;
 pub mod rules;
 pub mod win;
 
-use crate::filter::{Filter, Line};
+use crate::filter::{Asked, Filter, Line};
 use crate::network::{self, Network};
 use crate::protocol::{failed, LogLine, Request, Status, COMMAND_PIPE, FIRST_RUN_ID, MAX_MINE, NEEDS_ADMIN, PIPE};
+use facts::{Facts, ONLY_FACTS};
 use rules::{below, Built};
 use serde_json::{json, Value};
 use std::io::{BufReader, Write};
@@ -29,6 +31,11 @@ pub trait Gate: Send {
     fn fence(&self, pid: u32, app: u32) -> Res<()>;
     /// Which app a program is fenced in as; an error if this filter can't say.
     fn app_of(&self, pid: u32) -> Res<Option<u32>>;
+    /// The telling facts of each app; an error if this filter doesn't know them.
+    fn set_facts(&self, rules: &[u8]) -> Res<()>;
+    fn asked(&self) -> Res<Vec<Asked>>;
+    /// For which app do this program's facts count: also a command that runs for it outside the fence.
+    fn facts_of(&self, pid: u32) -> Res<Option<u32>>;
 }
 
 /// The network filter, or a stand-in for the tests. When it is dropped, the lists stay in the driver; without the driver they go.
@@ -77,6 +84,15 @@ impl Gate for Real {
     fn app_of(&self, pid: u32) -> Res<Option<u32>> {
         self.0.app_of(pid)
     }
+    fn set_facts(&self, r: &[u8]) -> Res<()> {
+        self.0.set_facts(r)
+    }
+    fn asked(&self) -> Res<Vec<Asked>> {
+        self.0.facts_log()
+    }
+    fn facts_of(&self, pid: u32) -> Res<Option<u32>> {
+        self.0.facts_of(pid)
+    }
 }
 
 /// The real filter; loads it if it is installed.
@@ -96,13 +112,15 @@ pub struct Setup {
     /// No app has a list: takes out also what an earlier service left.
     pub network_off: fn() -> Res<()>,
     pub users: fn() -> Vec<Env>,
+    /// Where Windows says this PC is, two letters: whose rules count until the user chooses.
+    pub country: fn() -> String,
 }
 
 impl Setup {
     pub fn real() -> Res<Setup> {
         let data = std::env::var("ProgramData").map_err(|_| "Windows doesn't say where ProgramData is")?;
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
-        Ok(Setup { dir: Path::new(&data).join("pcbash"), pipe: PIPE.into(), command_pipe: COMMAND_PIPE.into(), pcbash: own.with_file_name("pcbash.exe"), filter: real_filter, network: real_network, network_off: network::off, users: win::signed_in })
+        Ok(Setup { dir: Path::new(&data).join("pcbash"), pipe: PIPE.into(), command_pipe: COMMAND_PIPE.into(), pcbash: own.with_file_name("pcbash.exe"), filter: real_filter, network: real_network, network_off: network::off, users: win::signed_in, country: win::country })
     }
 }
 
@@ -124,6 +142,12 @@ struct Inner {
     good: bool,
     /// What the filter has now
     sent: Option<Vec<u8>>,
+    /// The rules as they were read, and the region in force
+    rules: Value,
+    region: String,
+    /// The facts that the filter has now, or why it has none
+    facts: Option<Vec<u8>>,
+    facts_reason: String,
     runs: Vec<Run>,
     next_run: u64,
     lost: u32,
@@ -144,6 +168,8 @@ pub struct Server {
     pub log: log::Log,
     inner: Mutex<Inner>,
     net: Mutex<Net>,
+    /// Taken after `inner`, never before it
+    facts: Mutex<Facts>,
     callers: AtomicUsize,
 }
 
@@ -152,7 +178,8 @@ impl Server {
         let log = log::Log::open(&setup.dir.join("log"))?;
         // not always the same start: a program of an earlier service may still have its number
         let inner = Inner { next_run: FIRST_RUN_ID + log::now() as u64 % 4000, ..Default::default() };
-        Ok(Arc::new(Server { setup, log, inner: Mutex::new(inner), net: Mutex::default(), callers: AtomicUsize::new(0) }))
+        let facts = Mutex::new(Facts::open(&setup.dir));
+        Ok(Arc::new(Server { setup, log, facts, inner: Mutex::new(inner), net: Mutex::default(), callers: AtomicUsize::new(0) }))
     }
 
     fn rules_file(&self) -> PathBuf {
@@ -167,7 +194,12 @@ impl Server {
 
     fn apply(&self, i: &mut Inner) {
         match rules::load(&self.rules_file()) {
-            Ok(r) => (i.built, i.good) = (rules::build(&r, &(self.setup.users)()), true),
+            Ok(r) => {
+                let f = self.facts.lock().unwrap();
+                i.region = f.region(&r, &(self.setup.country)()).name;
+                (i.built, i.good) = (rules::build(&f.close_files(&r, &i.region), &(self.setup.users)()), true);
+                i.rules = r;
+            }
             // the last good ones stay in force
             Err(e) => {
                 i.built.problems.retain(|p| !p.contains("rules.json"));
@@ -180,7 +212,7 @@ impl Server {
             self.note(&r, "ended");
         }
         if i.gate.as_ref().is_none_or(|g| g.status().is_err()) {
-            (i.gate, i.sent) = (None, None);
+            (i.gate, i.sent, i.facts) = (None, None, None);
             match (self.setup.filter)() {
                 Ok(g) => i.gate = Some(g),
                 Err(e) => i.reason = e,
@@ -188,7 +220,25 @@ impl Server {
         }
         if let Err(e) = Self::send(i) {
             i.reason = e;
-            (i.gate, i.sent) = (None, None);
+            (i.gate, i.sent, i.facts) = (None, None, None);
+        }
+        self.send_facts(i);
+    }
+
+    /// What each app may know about this PC. Without this part of the filter, files and connections are guarded as before.
+    fn send_facts(&self, i: &mut Inner) {
+        let Some(g) = i.gate.as_ref().filter(|_| i.good) else { return };
+        // a run with an app's rules has that app's number
+        let runs: Vec<(u64, String)> = i.runs.iter().filter(|r| r.own.is_some()).map(|r| (r.id, r.name.clone())).collect();
+        let want = self.facts.lock().unwrap().for_driver(&i.rules, &i.region, &runs);
+        if i.facts.as_ref() != Some(&want) {
+            (i.facts, i.facts_reason) = match g.set_facts(&want) {
+                Ok(()) => (Some(want), String::new()),
+                Err(e) => {
+                    let _ = g.set_facts(&[]); // then nothing is in force, as the service says
+                    (None, e)
+                }
+            };
         }
     }
 
@@ -217,11 +267,20 @@ impl Server {
             let mut i = self.inner.lock().unwrap();
             let Some(g) = &i.gate else { return };
             let (got, lost) = (g.log(), g.status().map_or(0, |s| s.1));
+            let asked = if i.facts.is_some() { g.asked().unwrap_or_default() } else { vec![] };
             let Ok(got) = got else {
-                (i.gate, i.sent) = (None, None); // the next refresh looks for it again
+                (i.gate, i.sent, i.facts) = (None, None, None); // the next refresh looks for it again
                 return;
             };
             let mut l = log::from_filter(&got, |id| Self::name(&i, id));
+            {
+                let mut f = self.facts.lock().unwrap();
+                f.files(&mut l);
+                l.extend(f.asked(&asked, |id| Self::name(&i, id)));
+                if let Err(e) = f.save(&i.rules) {
+                    eprintln!("{e}");
+                }
+            }
             if lost > i.lost {
                 l.push(LogLine { time: log::time(log::now()), part: "file".into(), what: "lost".into(), times: lost - i.lost, ..Default::default() });
             }
@@ -305,10 +364,33 @@ impl Server {
         }
     }
 
-    /// Which app is this program fenced in as? The filter knows. One from before it could be asked: is it an app's program, or one of
+    /// The app that a command's caller belongs to: fenced in, or itself a command that runs for an app.
+    fn calls_for(&self, i: &Inner, pid: u32) -> Option<u64> {
+        match i.gate.as_ref().map(|g| g.facts_of(pid)) {
+            Some(Ok(a)) => a.map(u64::from),
+            _ => self.fenced(i, pid),
+        }
+    }
+
+    /// A command for an app runs outside the fence, but what it asks about this PC counts as the app's question, and is refused like it.
+    fn fence_command(&self, pid: u32, app: u64) -> Res<()> {
+        let i = self.inner.lock().unwrap();
+        match &i.gate {
+            Some(g) if i.facts.is_some() => {
+                // a run's rules stay until its commands have ended too
+                if let Some(r) = i.runs.iter().find(|r| r.id == app) {
+                    r.job.add(pid);
+                }
+                g.fence(pid, app as u32 | ONLY_FACTS)
+            }
+            _ => Ok(()), // nothing of this is refused now, for the app neither
+        }
+    }
+
+    /// Which app is this program fenced in as? The filter knows. One from before it could be asked, or that doesn't answer just now: is it an app's program, or one of
     /// a run, or was it started by such a program? That misses one whose parent has ended.
     fn fenced(&self, i: &Inner, pid: u32) -> Option<u64> {
-        if let Ok(a) = i.gate.as_ref()?.app_of(pid) {
+        if let Some(Ok(a)) = i.gate.as_ref().map(|g| g.app_of(pid)) {
             return a.map(u64::from);
         }
         win::line_up(pid).into_iter().find_map(|p| {
@@ -400,6 +482,16 @@ impl Server {
         Ok(match q {
             Request::Status => self.status().to_json(),
             Request::Rules => json!({"ok": true, "rules": rules::load(&self.rules_file())?}),
+            Request::Facts => {
+                let i = self.inner.lock().unwrap();
+                let f = self.facts.lock().unwrap();
+                let state = match (&i.gate, &i.facts) {
+                    (None, _) => format!("Nothing is refused: {}", i.reason),
+                    (_, Some(_)) => "loaded".into(),
+                    _ => format!("Nothing is refused, because this version of the file filter doesn't know these facts: {}", i.facts_reason),
+                };
+                f.answer(&i.rules, &f.region(&i.rules, &(self.setup.country)()), &state)
+            }
             Request::SetRules(new) => {
                 if !c.admin {
                     return Err(NEEDS_ADMIN.into());
@@ -525,8 +617,11 @@ impl Server {
         let gate = i.gate.as_ref().unwrap();
         let mut all = i.built.bytes.clone();
         all.extend(i.runs.iter().filter_map(|r| r.own.as_ref()).flatten());
-        let fenced = gate.set_rules(&all).and_then(|_| gate.fence(pid, id as u32));
+        let fenced = gate.set_rules(&all);
         i.sent = Some(all);
+        self.send_facts(i);
+        let gate = i.gate.as_ref().unwrap();
+        let fenced = fenced.and_then(|_| gate.fence(pid, id as u32));
         let gone = fenced.and_then(|_| self.fence_network(i, pid, id)).and_then(|_| paused.go(&i.runs.last().unwrap().job));
         if let Err(e) = gone {
             i.runs.pop();

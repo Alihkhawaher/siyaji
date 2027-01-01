@@ -192,14 +192,20 @@ pub fn updated(program: &str) -> Option<i64> {
     top.iter().chain(&below).filter(|x| x.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))).filter_map(|x| time(x)).max()
 }
 
-/// Brings a window of this program to the front and tells it which log line to show, or what which app asked for (0: none). False: there is none.
-pub fn tell_window(line: u64, asked: u64) -> bool {
+/// Brings a window of this program to the front and tells it what to show. False: there is none.
+pub fn tell_window(show: crate::tray::Show) -> bool {
+    use crate::tray::{Show, SHOW_FACTS, SHOW_LINE};
+    let (message, line, app) = match show {
+        Show::Line(n) => (SHOW_LINE, n, 0),
+        Show::Asked(app) => (SHOW_LINE, 0, app),
+        Show::Facts(app) => (SHOW_FACTS, 0, app),
+    };
     unsafe {
         let Ok(ear) = FindWindowW(w!("pcbash-settings-ear"), PCWSTR::null()) else { return false };
         if let Some(h) = front_window() {
             let _ = SetForegroundWindow(h);
         }
-        PostMessageW(Some(ear), crate::tray::SHOW_LINE, WPARAM(line as usize), LPARAM(asked as isize)).is_ok()
+        PostMessageW(Some(ear), message, WPARAM(line as usize), LPARAM(app as isize)).is_ok()
     }
 }
 

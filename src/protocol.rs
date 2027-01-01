@@ -27,6 +27,8 @@ pub enum Request {
     Status,
     Rules,
     SetRules(Value),
+    /// What may each app know about this PC, and what did it ask for?
+    Facts,
     /// The caller's own small things: seen log lines, the language. Never rules; nothing in it opens a folder. {} if there is nothing yet.
     Mine,
     /// Replaces them. Needs no administrator.
@@ -42,6 +44,7 @@ impl Request {
         match self {
             Request::Status => json!({"do": "status"}),
             Request::Rules => json!({"do": "rules"}),
+            Request::Facts => json!({"do": "facts"}),
             Request::SetRules(r) => json!({"do": "set-rules", "rules": r}),
             Request::Mine => json!({"do": "mine"}),
             Request::SetMine(m) => json!({"do": "set-mine", "mine": m}),
@@ -55,6 +58,7 @@ impl Request {
         Ok(match v["do"].as_str().ok_or("the request has no \"do\"")? {
             "status" => Request::Status,
             "rules" => Request::Rules,
+            "facts" => Request::Facts,
             "set-rules" => Request::SetRules(v.get("rules").ok_or("\"set-rules\" has no \"rules\"")?.clone()),
             "mine" => Request::Mine,
             "set-mine" => Request::SetMine(v.get("mine").filter(|m| m.is_object()).ok_or("\"set-mine\" needs \"mine\": { ... }")?.clone()),
@@ -121,7 +125,7 @@ pub fn failed(why: impl Into<String>) -> Value {
     json!({"ok": false, "error": why.into()})
 }
 
-/// One line of the log. `part`: file, network, command (something the `pcbash` command ran; its text is in `command`), or run ("Run in
+/// One line of the log. `part`: fact (a telling fact was asked for, its name is in `fact`), file, network, command (something the `pcbash` command ran; its text is in `command`), or run ("Run in
 /// sandbox": started, ended; `app` and `name` are those of this run, also in its file lines).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LogLine {
@@ -215,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_request_survives_the_pipe() {
-        for r in [Request::Status, Request::Rules, Request::Watch, Request::SetRules(json!({"version": 1, "apps": []})), Request::Mine, Request::SetMine(json!({"a": [1]})), Request::Log { since: 7, max: 20 },
+        for r in [Request::Status, Request::Rules, Request::Facts, Request::Watch, Request::SetRules(json!({"version": 1, "apps": []})), Request::Mine, Request::SetMine(json!({"a": [1]})), Request::Log { since: 7, max: 20 },
             Request::Run { program: "C:\\a b\\x.exe".into(), args: vec!["ä \"q\"".into()], app: None }, Request::Run { program: "C:\\x.exe".into(), args: vec![], app: Some(3) }] {
             let t = r.to_json().to_string();
             assert!(!t.contains('\n'));
