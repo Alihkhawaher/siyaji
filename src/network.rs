@@ -1,5 +1,5 @@
 //! The network filter: an app, and every program it starts, connects only to the names in its list. For the service, as SYSTEM or an
-//! administrator. Uses the Windows Filtering Platform (WFP) from user mode; no driver of its own.
+//! administrator.
 //!
 //! How it is used:
 //! ```no_run
@@ -8,18 +8,18 @@
 //! for line in n.log() { println!("{}", line.json()); }      // about once a second
 //! ```
 //!
-//! # What it can't do
-//! WFP in user mode knows a program by its file, its user or its Store package. There is no condition for "this process" or "started by".
-//! So:
-//! - **The app's own programs** are filtered by file before they start. This part has no gap.
-//! - **What the app starts** (git, npm) is found by looking at the process list ten times a second (about three times with
-//!   600 programs running, where one look took 58 ms), and its file is then filtered. In its first
-//!   moments a new program is not filtered yet. `Network::fence` before it runs closes this gap, for programs that the service starts itself.
-//! - **The same file run by the user**: a filter for git.exe would also count for the user's own git. Programs that are not listed must not be
-//!   affected, so while the user runs the same file it is left open, also for the app; `Status::left_open` names it. When the user starts his
-//!   while the app's runs, his can be refused until the next look.
-//! - An app that wants to get around this can. The full answer is a callout in our driver: it is given the process number with every
-//!   connection (FWPS_METADATA_FIELD_PROCESS_ID), and the driver already knows which processes belong to which app.
+//! # Who is asked
+//! **With our driver** Windows asks it about every connection and says which process it is (driver/src/net.rs). The driver knows an app's
+//! programs, and what they start, before their first instruction. So there is no first moment without the list, and the same file run by the
+//! user is another process and stays free. This module only looks the names up and gives the driver the addresses.
+//!
+//! **Without the driver**, or for a program that ran before its app was added, the Windows Filtering Platform is used from here. It knows a
+//! program by its file only, so:
+//! - The app's own programs are filtered by file before they start. This part has no gap.
+//! - What the app starts (git, npm) is found by looking at the process list ten times a second, and its file is then filtered. In its first
+//!   moments a new program is not filtered yet. `Network::fence` before it runs closes this, for programs that the service starts itself.
+//! - While the user runs the same file it is left open, also for the app, because programs that are not listed must not be affected;
+//!   `Status::left_open` names it.
 //!
 //! # Names and addresses
 //! - WFP sees addresses, not names. The names are looked up through Windows, kept current, and their addresses allowed.
@@ -40,8 +40,9 @@ mod names;
 mod programs;
 mod wfp;
 
-use crate::filter::Res;
+use crate::filter::{Connection, Entry, Filter, Res};
 use crate::resolver::{clean, look_up, Verdict};
+use crate::service::log::Drives;
 use names::{listed, Names};
 use programs::Family;
 use serde_json::{json, Value};
@@ -169,6 +170,11 @@ pub struct Status {
 
 struct State {
     engine: Engine,
+    driver: Option<Driver>,
+    /// When the driver was last looked for.
+    sought: Instant,
+    /// When the process list was last looked at.
+    looked: Instant,
     start: Instant,
     apps: Vec<App>,
     family: Family,
@@ -184,8 +190,66 @@ struct State {
     files: HashMap<String, String>,
     lines: Vec<Line>,
     status: Status,
+    drives: Drives,
     seen_cache: Instant,
     seen_files: Instant,
+}
+
+/// The driver judges by process, from a program's first moment on; it has what is in `sent`.
+struct Driver {
+    filter: Filter,
+    /// None: something failed, so both steps are done again.
+    sent: Option<Vec<Entry>>,
+    checked: Instant,
+}
+
+impl Driver {
+    /// None: there is none, or it is from before it could do this.
+    fn find(first: &[Entry]) -> Option<Driver> {
+        let filter = Filter::open().ok()?;
+        filter.set_network(first).ok()?;
+        wfp::ask_driver(true).ok()?;
+        Some(Driver { filter, sent: Some(first.to_vec()), checked: Instant::now() })
+    }
+
+    fn set(&mut self, new: Vec<Entry>) -> Res<()> {
+        if self.checked.elapsed() > 5 * SECOND {
+            self.checked = Instant::now();
+            if !wfp::asked() {
+                self.sent = None; // Windows' filter engine was started again
+            }
+        }
+        if self.sent.as_ref() != Some(&new) {
+            self.sent = None;
+            self.filter.set_network(&new)?;
+            // also for connections that are already open
+            wfp::ask_driver(true)?;
+            self.sent = Some(new);
+        }
+        Ok(())
+    }
+}
+
+/// Takes Siyaji's questions to the driver out of Windows, and the lists out of the driver if there is one.
+pub fn off() -> Res<()> {
+    if let Ok(f) = Filter::open() {
+        let _ = f.set_network(&[]);
+    }
+    wfp::ask_driver(false)
+}
+
+/// What the driver must know. `allowed`: the addresses behind an app's names now.
+fn entries(apps: &[App], servers: &BTreeSet<IpAddr>, allowed: impl Fn(&App) -> BTreeSet<IpAddr>) -> Vec<Entry> {
+    let mut all = vec![];
+    for a in apps.iter().filter(|a| a.mode != Mode::Open) {
+        let id = a.id as u16;
+        all.push(if a.mode == Mode::AllowList { Entry::List(id) } else { Entry::Monitor(id) });
+        all.extend(servers.iter().map(|s| Entry::Address(id, *s, 53)));
+        all.extend(allowed(a).into_iter().map(|x| Entry::Address(id, x, 0)));
+    }
+    all.sort();
+    all.dedup();
+    all
 }
 
 struct Shared {
@@ -207,8 +271,14 @@ impl Network {
     /// Puts the rules in place. Waits until the allowed names are looked up: some seconds without a network.
     pub fn start(rules: &Value) -> Res<Network> {
         let now = Instant::now();
+        let engine = Engine::open()?;
+        // the names are not looked up yet: until then a list lets nothing through, and that is better than everything
+        let driver = Driver::find(&entries(&apps(rules)?, &names::servers(), |_| BTreeSet::new()));
         let state = State {
-            engine: Engine::open()?,
+            engine,
+            driver,
+            sought: now,
+            looked: now,
             start: now,
             apps: vec![],
             family: Family::default(),
@@ -220,6 +290,7 @@ impl Network {
             files: HashMap::new(),
             lines: vec![],
             status: Status::default(),
+            drives: Drives::now(),
             seen_cache: now,
             seen_files: now,
         };
@@ -285,6 +356,11 @@ impl Network {
         let s = lock(&self.shared);
         let of = |a: &App| s.names.checks(&a.allow).into_iter().map(|(name, chain, verdict)| Check { app: a.id, name, chain, verdict }).collect::<Vec<_>>();
         s.apps.iter().filter(|a| a.mode != Mode::Open).flat_map(of).collect()
+    }
+
+    /// Does the driver judge the connections? Else only files are filtered, with the gaps that the top of this file tells of.
+    pub fn by_driver(&self) -> bool {
+        lock(&self.shared).driver.is_some()
     }
 
     pub fn status(&self) -> Status {
@@ -378,9 +454,35 @@ impl State {
             return;
         }
         let now = self.start.elapsed().as_secs();
-        self.family.update(&programs::running(), &self.apps, programs::about);
+        if self.driver.is_none() && self.sought.elapsed() > 10 * SECOND {
+            self.sought = Instant::now();
+            self.driver = Driver::find(&self.entries(now));
+            if self.driver.is_some() {
+                self.status.problem = None;
+            }
+        }
+        // the driver needs no look at the process list. It is for what ran before its app was added
+        if must || self.driver.is_none() || self.family.any_loose() || self.looked.elapsed() > SECOND {
+            self.looked = Instant::now();
+            self.family.update(&programs::running(), &self.apps, programs::about);
+            self.family.held(self.driver.as_ref().map(|d| |pid| matches!(d.filter.app_of(pid), Ok(Some(_)))));
+        }
         let events = self.engine.events();
-        self.hear(&events, now);
+        let refused = match self.driver.as_ref().map(|d| d.filter.network_log()) {
+            Some(Ok(r)) => r,
+            Some(Err(e)) => {
+                // it was taken out: the files are filtered instead, and it is looked for again
+                (self.driver, self.sought, self.status.problem) = (None, Instant::now(), Some(e));
+                self.family.held(None::<fn(u32) -> bool>);
+                vec![]
+            }
+            None => vec![],
+        };
+        self.hear(&events, &refused, now);
+        let list = self.entries(now);
+        if let Some(Err(e)) = self.driver.as_mut().map(|d| d.set(list)) {
+            self.status.problem = Some(e);
+        }
 
         let (mut files, shared) = self.family.paths();
         for (path, ids) in &self.own {
@@ -403,9 +505,14 @@ impl State {
         if let Err(e) = self.put(new) {
             self.status.problem = Some(e);
         }
-        if let Err(e) = self.engine.tell_allowed(self.apps.iter().any(|a| a.mode == Mode::Monitor)) {
+        let watch = self.driver.is_none() || self.family.any_loose();
+        if let Err(e) = self.engine.tell_allowed(watch && self.apps.iter().any(|a| a.mode == Mode::Monitor)) {
             self.status.problem = Some(e);
         }
+    }
+
+    fn entries(&self, now: u64) -> Vec<Entry> {
+        entries(&self.apps, &self.servers, |a| self.names.allowed(&a.allow, now))
     }
 
     /// Changes only the groups that are different.
@@ -435,10 +542,26 @@ impl State {
         now.or_else(|| self.old.iter().find(|x| x.1 == id).map(|x| (x.3, x.2)))
     }
 
-    fn hear(&mut self, events: &[Event], now: u64) {
+    fn hear(&mut self, events: &[Event], refused: &[Connection], now: u64) {
         let mut mine = vec![];
+        for c in refused {
+            if c.kind == 2 {
+                self.status.incoming += c.more as u64 + 1;
+                continue;
+            }
+            let program = c.program();
+            let path = self.drives.path(&program);
+            // a drive that came later
+            let path = if path.starts_with('\\') { self.family.file(c.pid).unwrap_or(&path).to_string() } else { path };
+            let e = Event { time: c.time as u64, program, address: c.address(), port: c.port, inbound: false, loopback: false, refused_by: (c.kind < 10).then_some(0) };
+            mine.push((e, c.app as u32, path, Some(c.pid), c.more.saturating_add(1)));
+        }
         for e in events {
             let path = self.files.get(&e.program).cloned();
+            // the driver judged it already, and wrote it down
+            if self.driver.is_some() && !path.as_ref().is_some_and(|p| self.family.loose(p)) {
+                continue;
+            }
             let found = match e.refused_by {
                 Some(f) => match self.filter(f) {
                     Some((_, false)) => {
@@ -451,7 +574,9 @@ impl State {
                 None => path.as_ref().and_then(|p| self.monitored(p)),
             };
             if let Some(app) = found {
-                mine.push((e, app, path.unwrap_or_else(|| e.program.clone())));
+                let path = path.unwrap_or_else(|| e.program.clone());
+                let pid = self.family.pid(&path, e.time);
+                mine.push((e.clone(), app, path, pid, 1));
             }
         }
         // what the app has just looked up is in Windows' cache: allow it now, so the next try goes through, and name it in the log
@@ -462,7 +587,7 @@ impl State {
             self.seen_cache = Instant::now();
             self.names.learn_from_windows(now, |n| unknown || entries.iter().any(|e| listed(e, n)));
         }
-        for (e, app, program) in mine {
+        for (e, app, program, pid, times) in mine {
             let Some(a) = self.apps.iter().find(|a| a.id == app) else { continue };
             if e.refused_by.is_none() && self.names.allowed(&a.allow, now).contains(&e.address) {
                 continue;
@@ -472,14 +597,14 @@ impl State {
                 time: (e.time / 10_000) as i64 - 11_644_473_600_000,
                 app,
                 name: a.name.clone(),
-                pid: self.family.pid(&program, e.time),
+                pid,
                 program,
                 address: e.address,
                 port: e.port,
                 leads_to: host.as_ref().and_then(|h| h.1.clone()),
                 host: host.map(|h| h.0),
                 refused: e.refused_by.is_some(),
-                times: 1,
+                times,
             });
         }
         if self.lines.len() > 10_000 {
@@ -570,6 +695,14 @@ mod tests {
         let w = wanted(files(), &BTreeSet::new(), &apps);
         assert_eq!(w, BTreeMap::from([(BTreeSet::from([1]), BTreeSet::from(["a".to_string()])), (BTreeSet::from([1, 2]), BTreeSet::from(["git".to_string()]))]));
         assert_eq!(wanted(files(), &BTreeSet::from(["git".to_string()]), &apps).len(), 1);
+    }
+
+    #[test]
+    fn the_driver_gets_each_apps_list() {
+        let app = |id, mode| App { id, name: String::new(), program: String::new(), mode, allow: vec![] };
+        let (server, site): (IpAddr, IpAddr) = ("192.0.2.53".parse().unwrap(), "192.0.2.1".parse().unwrap());
+        let e = entries(&[app(1, Mode::Open), app(2, Mode::AllowList), app(3, Mode::Monitor)], &BTreeSet::from([server]), |a| if a.id == 2 { BTreeSet::from([site]) } else { BTreeSet::new() });
+        assert_eq!(e, [Entry::List(2), Entry::Monitor(3), Entry::Address(2, site, 0), Entry::Address(2, server, 53), Entry::Address(3, server, 53)]);
     }
 
     #[test]

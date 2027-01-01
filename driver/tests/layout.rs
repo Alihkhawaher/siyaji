@@ -29,6 +29,26 @@ fn the_same_as_microsofts_headers() {
     value!(FLT_REGISTRATION_VERSION, IRP_MJ_CREATE, IRP_MJ_NETWORK_QUERY_OPEN, IRP_MJ_OPERATION_END, IRP_MJ_SET_INFORMATION);
     value!(FLT_PREOP_SUCCESS_NO_CALLBACK, FLT_PREOP_COMPLETE, FLT_PREOP_DISALLOW_FASTIO, FLT_PORT_ALL_ACCESS);
     value!(SL_FORCE_ACCESS_CHECK, FILE_OPEN_BY_FILE_ID, FILE_DELETE_ON_CLOSE, POOL_FLAG_PAGED, OBJ_KERNEL_HANDLE, OBJ_CASE_INSENSITIVE);
+    size!(FWPS_CALLOUT1, FWPS_INCOMING_VALUE0, FWP_BYTE_BLOB, FWPS_CLASSIFY_OUT0, GUID);
+    at!(FWPS_CALLOUT1: flags, classifyFn, notifyFn, flowDeleteFn);
+    at!(FWPS_INCOMING_VALUES0: layerId, valueCount, incomingValue);
+    at!(FWPS_INCOMING_METADATA_VALUES0: currentMetadataValues, processId);
+    at!(FWPS_CLASSIFY_OUT0: actionType, rights, flags);
+    at!(FWP_BYTE_BLOB: data);
+    value!(FILE_DEVICE_NETWORK, FILE_DEVICE_SECURE_OPEN, POOL_FLAG_NON_PAGED, FWPS_METADATA_FIELD_PROCESS_ID, FWPS_RIGHT_ACTION_WRITE);
+    value!(FWP_ACTION_BLOCK, FWP_ACTION_PERMIT, FWP_ACTION_CONTINUE, FWP_CONDITION_FLAG_IS_LOOPBACK, FWP_BYTE_BLOB_TYPE);
+    value!(FWP_CONDITION_FLAG_IS_REAUTHORIZE, FWP_UINT32, FWP_BYTE_ARRAY16_TYPE, CALLOUT_NOT_FOUND);
+    is("FWP_VALUE0.type", offset_of!(FWPS_INCOMING_VALUE0, kind) as i64);
+    is("FWP_VALUE0.uint32", offset_of!(FWPS_INCOMING_VALUE0, value) as i64);
+    is("EX_SPIN_LOCK", size_of::<i32>() as i64);
+    is("KSPIN_LOCK", size_of::<usize>() as i64);
+    for (name, layer, flags) in [("CONNECT_V4", CONNECT_V4, 12), ("CONNECT_V6", CONNECT_V6, 12), ("RECV_ACCEPT_V4", ACCEPT_V4, 11), ("RECV_ACCEPT_V6", ACCEPT_V6, 11)] {
+        is(&format!("FWPS_LAYER_ALE_AUTH_{name}"), layer as i64);
+        // the places that classify() in src/net.rs reads
+        for (field, at) in [("ALE_APP_ID", 0), ("IP_REMOTE_ADDRESS", 6), ("IP_REMOTE_PORT", 7), ("FLAGS", flags)] {
+            is(&format!("FWPS_FIELD_ALE_AUTH_{name}_{field}"), at);
+        }
+    }
     let p = offset_of!(FLT_IO_PARAMETER_BLOCK, Parameters);
     is("FLT_CALLBACK_DATA.IoStatus", offset_of!(FLT_CALLBACK_DATA, Status) as i64);
     is("PS_CREATE_NOTIFY_INFO.CreatingThreadId", offset_of!(PS_CREATE_NOTIFY_INFO, CreatingProcess) as i64);

@@ -5,6 +5,9 @@
 //!   network hold NAME:PORT SECONDS   connects, then keeps sending
 //!   network run PROGRAM ARGS...      starts a program and waits
 //!   network sleep SECONDS
+//!   network off                     takes Siyaji's filters out of Windows, as an administrator
+//!   network leave WAIT-MS ADDRESS:PORT OUT   makes a connection's end, leaves it to a new program of the same file, and ends at once
+//!   network use HANDLE WAIT-MS ADDRESS:PORT OUT   that program: waits, connects with it, writes the answer into OUT
 use std::io::Write;
 use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
@@ -44,8 +47,35 @@ fn main() {
             let o = std::process::Command::new(program).args(args).output().unwrap();
             print!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
         }
+        ["leave", wait, to, out] => unsafe {
+            use windows_sys::Win32::Networking::WinSock::*;
+            let _ = TcpStream::connect("127.0.0.1:1"); // starts Windows' sockets
+            let s = WSASocketW(2, 1, 6, std::ptr::null(), 0, WSA_FLAG_OVERLAPPED); // the children get it
+            std::process::Command::new(std::env::current_exe().unwrap()).args(["use", &s.to_string(), wait, to, out]).spawn().unwrap();
+        },
+        ["use", handle, wait, to, out] => unsafe {
+            use std::os::windows::io::FromRawSocket;
+            use windows_sys::Win32::Networking::WinSock::*;
+            let _ = TcpStream::connect("127.0.0.1:1");
+            std::thread::sleep(Duration::from_millis(wait.parse().unwrap()));
+            let to: std::net::SocketAddrV4 = to.parse().unwrap();
+            let mut a: SOCKADDR_IN = std::mem::zeroed();
+            (a.sin_family, a.sin_port, a.sin_addr.S_un.S_addr) = (2, to.port().to_be(), u32::from_ne_bytes(to.ip().octets()));
+            let s = handle.parse::<usize>().unwrap();
+            let r = connect_raw(s, &a);
+            drop(TcpStream::from_raw_socket(s as _));
+            std::fs::write(out, format!("{to} {}", r.map_or_else(|e| said(&e), |_| "open".into()))).unwrap();
+        },
+        ["off"] => pcbash::network::off().unwrap(),
         ["sleep", seconds] => std::thread::sleep(Duration::from_secs(seconds.parse().unwrap())),
         _ => panic!("see the top of tests/sandbox/network.rs"),
+    }
+}
+
+unsafe fn connect_raw(s: usize, a: &windows_sys::Win32::Networking::WinSock::SOCKADDR_IN) -> std::io::Result<()> {
+    match windows_sys::Win32::Networking::WinSock::connect(s, (a as *const windows_sys::Win32::Networking::WinSock::SOCKADDR_IN).cast(), 16) {
+        0 => Ok(()),
+        _ => Err(std::io::Error::from_raw_os_error(windows_sys::Win32::Networking::WinSock::WSAGetLastError())),
     }
 }
 

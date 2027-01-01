@@ -104,6 +104,8 @@ struct Known {
     path: String,
     /// The app it was given to by `tell`.
     told: Option<u32>,
+    /// The driver holds it, and judges its connections by itself.
+    held: bool,
     app: Option<u32>,
     /// When it was first missing: for us, and as Windows' time.
     gone: Option<(Instant, u64)>,
@@ -126,7 +128,7 @@ impl Family {
             }
             let (born, path) = about(e.pid).unwrap_or_default();
             let told = self.0.get(&e.pid).filter(|k| k.born == born && k.gone.is_none()).and_then(|k| k.told);
-            self.0.insert(e.pid, Known { parent: e.parent, born, file: e.file.clone(), path, told, app: None, gone: None });
+            self.0.insert(e.pid, Known { parent: e.parent, born, file: e.file.clone(), path, told, held: false, app: None, gone: None });
             changed = true;
         }
         let alive: HashSet<u32> = now.iter().map(|e| e.pid).collect();
@@ -160,14 +162,35 @@ impl Family {
     /// Somebody knows better (the service started it, or the driver said so).
     pub fn tell(&mut self, pid: u32, app: u32, born: u64, path: String) {
         let file = path.rsplit('\\').next().unwrap_or("").to_string();
-        self.0.insert(pid, Known { parent: 0, born, file, path, told: Some(app), app: Some(app), gone: None });
+        self.0.insert(pid, Known { parent: 0, born, file, path, told: Some(app), held: false, app: Some(app), gone: None });
     }
 
-    /// Every program file that runs for an app, with the apps it runs for; and those that also run for nobody, for the user himself.
+    /// Asks the driver which of the apps' programs it holds. It lacks those that ran before their app was added, and what those start.
+    /// With None there is no driver.
+    pub fn held(&mut self, ask: Option<impl Fn(u32) -> bool>) {
+        for (pid, k) in self.0.iter_mut().filter(|(_, k)| k.app.is_some() && k.gone.is_none()) {
+            k.held = ask.as_ref().is_some_and(|a| k.held || a(*pid));
+        }
+    }
+
+    /// Does a program with this file run for an app, or did it a moment ago, that the driver doesn't hold?
+    pub fn loose(&self, path: &str) -> bool {
+        self.0.values().any(|k| k.app.is_some() && !k.held && k.path == path)
+    }
+
+    pub fn any_loose(&self) -> bool {
+        self.0.values().any(|k| k.app.is_some() && !k.held && k.gone.is_none())
+    }
+
+    pub fn file(&self, pid: u32) -> Option<&str> {
+        self.0.get(&pid).map(|k| k.path.as_str()).filter(|p| !p.is_empty())
+    }
+
+    /// Every program file that runs for an app and that the driver doesn't hold, with the apps it runs for; and those that also run for nobody, for the user himself.
     pub fn paths(&self) -> (BTreeMap<String, BTreeSet<u32>>, BTreeSet<String>) {
         let mut all: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
         let alive = || self.0.values().filter(|k| k.gone.is_none());
-        for k in alive().filter(|k| !k.path.is_empty()) {
+        for k in alive().filter(|k| !k.path.is_empty() && !k.held) {
             if let Some(a) = k.app {
                 all.entry(k.path.clone()).or_default().insert(a);
             }
@@ -250,6 +273,24 @@ mod tests {
         step(&mut f, &now);
         assert_eq!(f.paths().0.len(), 2);
         assert_eq!((f.pid(r"c:\x\b.exe", 120), f.pid(r"c:\x\b.exe", 119)), (Some(30), None));
+    }
+
+    #[test]
+    fn what_the_driver_holds_needs_no_filter_of_its_file() {
+        let git = r"c:\git\git.exe";
+        let list = [APP, (20, 10, 110, git), (50, 1, 60, git)];
+        let mut f = family(&list);
+        f.held(Some(|p| p == 10 || p == 20));
+        assert!(f.paths().0.is_empty() && f.paths().1.is_empty(), "the user's own git is not touched, and the app's is not left open");
+        assert!(!f.loose(git) && !f.any_loose());
+        assert_eq!(f.count(&HashSet::from([7])), 2);
+        // a child of one that ran before its app was added
+        step(&mut f, &[APP, (20, 10, 110, git), (50, 1, 60, git), (60, 20, 130, r"c:\win\cmd.exe")]);
+        f.held(Some(|p| p == 10));
+        assert!(f.loose(r"c:\win\cmd.exe") && f.any_loose() && f.paths().0.len() == 1);
+        // the driver has gone
+        f.held(None::<fn(u32) -> bool>);
+        assert_eq!(f.paths().0.len(), 3);
     }
 
     #[test]

@@ -30,7 +30,7 @@
     <h1>Your AI app works.<br>Your files stay yours.</h1>
     <p class="lead">Siyaji is Arabic for "my fence". Like the one around your house: nobody comes in unless you let them. It puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
     <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji">Read the code</a></p>
-    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> The file filter works in tests. It is not ready to install yet.</p>
+    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try it</a>.</span></p>
   </section>
 
   <!-- the film: page.js draws every moment of it from its time; no video -->
@@ -83,7 +83,7 @@
       <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Monitor mode</h3><p>Refuses nothing and writes down what the app asks for. Then you choose.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Log</h3><p>Every refusal: when, which program, which file. It never leaves your PC.</p><span class="badge ok">Works in tests</span></li>
-      <li><h3>Network filter</h3><p>A list of allowed addresses per app. For example, a rule that lets Codex connect only to OpenAI.</p><span class="badge soon">First version, not released</span></li>
+      <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. It also counts for every program that the app starts.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">First version, not released</span></li>
       <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge soon">First version, not released</span></li>
       <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge soon">First version, not released</span></li>
@@ -106,6 +106,7 @@
     <div class="went">
       <div><h3>How it went</h3><ul class="plainlist">
         <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong.</li>
+        <li><b>The network list:</b> 30 checks with the real driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. Now none does.</li>
         <li><b>The guide for beta testers:</b> 19 checks, and once by hand, 0 wrong.</li>
         <li><b>The setup without test mode:</b> 58 checks, 0 wrong.</li>
         <li>Windows did not crash. The tests found three faults, and all three are fixed.</li>
@@ -114,7 +115,6 @@
         <li>Claude and Codex signed in and at work on a project.</li>
         <li>Windows 10 with the driver, and real PCs.</li>
         <li>A week of normal work, and speed.</li>
-        <li>A program that an app starts can still connect in its first moment. Known, not fixed yet.</li>
         <li>No person outside the project has reviewed the driver.</li>
       </ul></div>
     </div>

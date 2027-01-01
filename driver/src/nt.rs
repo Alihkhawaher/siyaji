@@ -10,6 +10,8 @@ pub const SUCCESS: NTSTATUS = 0;
 pub const ACCESS_DENIED: NTSTATUS = 0xC000_0022u32 as i32;
 pub const INVALID_PARAMETER: NTSTATUS = 0xC000_000Du32 as i32;
 pub const NO_RESOURCES: NTSTATUS = 0xC000_009Au32 as i32;
+pub const NOT_SUPPORTED: NTSTATUS = 0xC000_00BBu32 as i32;
+pub const CALLOUT_NOT_FOUND: NTSTATUS = 0xC022_0001u32 as i32; // STATUS_FWP_CALLOUT_NOT_FOUND
 
 pub const FLT_REGISTRATION_VERSION: u16 = 515;
 pub const IRP_MJ_CREATE: u8 = 0;
@@ -26,8 +28,78 @@ pub const SL_FORCE_ACCESS_CHECK: u8 = 1;
 pub const FILE_OPEN_BY_FILE_ID: u32 = 8192;
 pub const FILE_DELETE_ON_CLOSE: u32 = 4096;
 pub const POOL_FLAG_PAGED: u64 = 256;
+pub const POOL_FLAG_NON_PAGED: u64 = 64;
 pub const OBJ_KERNEL_HANDLE: u32 = 512;
 pub const OBJ_CASE_INSENSITIVE: u32 = 64;
+
+// the network
+pub const FILE_DEVICE_NETWORK: u32 = 18;
+pub const FILE_DEVICE_SECURE_OPEN: u32 = 256;
+pub const FWPS_METADATA_FIELD_PROCESS_ID: u32 = 32;
+pub const FWPS_RIGHT_ACTION_WRITE: u32 = 1;
+pub const FWP_ACTION_BLOCK: u32 = 4097;
+pub const FWP_ACTION_PERMIT: u32 = 4098;
+pub const FWP_ACTION_CONTINUE: u32 = 8198;
+pub const FWP_CONDITION_FLAG_IS_LOOPBACK: u32 = 1;
+pub const FWP_CONDITION_FLAG_IS_REAUTHORIZE: u32 = 4;
+pub const FWP_UINT32: u32 = 3;
+pub const FWP_BYTE_ARRAY16_TYPE: u32 = 11;
+pub const FWP_BYTE_BLOB_TYPE: u32 = 12;
+// FWPS_LAYER_ALE_AUTH_...
+pub const CONNECT_V4: u16 = 48;
+pub const CONNECT_V6: u16 = 50;
+pub const ACCEPT_V4: u16 = 44;
+pub const ACCEPT_V6: u16 = 46;
+
+#[repr(C)]
+pub struct GUID {
+    pub Data1: u32,
+    pub Data2: u16,
+    pub Data3: u16,
+    pub Data4: [u8; 8],
+}
+
+#[repr(C)]
+pub struct FWPS_CALLOUT1 {
+    pub calloutKey: GUID,
+    pub flags: u32,
+    pub classifyFn: unsafe extern "system" fn(*const FWPS_INCOMING_VALUES0, *const FWPS_INCOMING_METADATA_VALUES0, Ptr, *const u8, *const u8, u64, *mut FWPS_CLASSIFY_OUT0),
+    pub notifyFn: unsafe extern "system" fn(u32, *const GUID, Ptr) -> NTSTATUS,
+    pub flowDeleteFn: Ptr,
+}
+
+#[repr(C)]
+pub struct FWPS_INCOMING_VALUES0 {
+    pub layerId: u16,
+    pub valueCount: u32,
+    pub incomingValue: *const FWPS_INCOMING_VALUE0,
+}
+#[repr(C)]
+pub struct FWPS_INCOMING_VALUE0 {
+    pub kind: u32,  // FWP_VALUE0.type
+    pub value: u64, // the value itself, or where it is
+}
+#[repr(C)]
+pub struct FWP_BYTE_BLOB {
+    pub size: u32,
+    pub data: *const u8,
+}
+/// Only its start: what the filter reads.
+#[repr(C)]
+pub struct FWPS_INCOMING_METADATA_VALUES0 {
+    pub currentMetadataValues: u32,
+    pub Others: [u64; 7],
+    pub processId: u64,
+}
+#[repr(C)]
+pub struct FWPS_CLASSIFY_OUT0 {
+    pub actionType: u32,
+    pub outContext: u64,
+    pub filterId: u64,
+    pub rights: u32,
+    pub flags: u32,
+    pub reserved: u32,
+}
 
 #[repr(C)]
 pub struct UNICODE_STRING {
@@ -182,7 +254,26 @@ extern "system" {
     pub fn ExAllocatePool2(flags: u64, size: usize, tag: u32) -> Ptr;
     pub fn ExFreePoolWithTag(p: Ptr, tag: u32);
     pub fn KeQuerySystemTimePrecise(time: *mut i64);
+    pub fn IoCreateDevice(driver: Ptr, more: u32, name: *const UNICODE_STRING, kind: u32, flags: u32, exclusive: u8, device: *mut Ptr) -> NTSTATUS;
+    pub fn IoDeleteDevice(device: Ptr);
+    pub fn FwpsCalloutRegister1(device: Ptr, callout: *const FWPS_CALLOUT1, id: *mut u32) -> NTSTATUS;
+    pub fn FwpsCalloutUnregisterById0(id: u32) -> NTSTATUS;
+    pub fn PsGetCurrentProcessId() -> usize;
+    pub fn KeDelayExecutionThread(mode: i8, alertable: u8, interval: *const i64) -> NTSTATUS;
+    pub fn ExAcquireSpinLockShared(lock: *mut i32) -> u8;
+    pub fn ExReleaseSpinLockShared(lock: *mut i32, level: u8);
+    pub fn ExAcquireSpinLockExclusive(lock: *mut i32) -> u8;
+    pub fn ExReleaseSpinLockExclusive(lock: *mut i32, level: u8);
+    pub fn KeAcquireSpinLockRaiseToDpc(lock: *mut usize) -> u8;
+    pub fn KeReleaseSpinLock(lock: *mut usize, level: u8);
     pub fn KeBugCheckEx(code: u32, a: usize, b: usize, c: usize, d: usize) -> !;
     /// copy.c: copies between the kernel and a program's memory; a bad address is an error, not a crash.
     pub fn pcb_copy(to: *mut u8, from: *const u8, size: usize, from_program: i32) -> NTSTATUS;
+}
+
+/// 0: the program itself, where waiting is allowed. Not a call in Windows either, only this register.
+pub unsafe fn KeGetCurrentIrql() -> u64 {
+    let level: u64;
+    core::arch::asm!("mov {}, cr8", out(reg) level, options(nomem, nostack, preserves_flags));
+    level
 }

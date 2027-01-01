@@ -1,7 +1,7 @@
 # One exe that installs and removes pcbash. Build it with installer/build.ps1: that builds the programs first and packs them in.
 [package]
 name = "pcbash-setup"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 publish = false
 

@@ -31,7 +31,7 @@ pub trait Gate: Send {
     fn app_of(&self, pid: u32) -> Res<Option<u32>>;
 }
 
-/// The network filter, or a stand-in for the tests. It goes when it is dropped.
+/// The network filter, or a stand-in for the tests. When it is dropped, the lists stay in the driver; without the driver they go.
 pub trait Wire: Send + Sync {
     fn set_rules(&self, rules: &Value) -> Res<()>;
     fn fence(&self, pid: u32, app: u32) -> Res<()>;
@@ -93,6 +93,8 @@ pub struct Setup {
     pub pcbash: PathBuf,
     pub filter: fn() -> Res<Box<dyn Gate>>,
     pub network: fn(&Value) -> Res<Arc<dyn Wire>>,
+    /// No app has a list: takes out also what an earlier service left.
+    pub network_off: fn() -> Res<()>,
     pub users: fn() -> Vec<Env>,
 }
 
@@ -100,7 +102,7 @@ impl Setup {
     pub fn real() -> Res<Setup> {
         let data = std::env::var("ProgramData").map_err(|_| "Windows doesn't say where ProgramData is")?;
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
-        Ok(Setup { dir: Path::new(&data).join("pcbash"), pipe: PIPE.into(), command_pipe: COMMAND_PIPE.into(), pcbash: own.with_file_name("pcbash.exe"), filter: real_filter, network: real_network, users: win::signed_in })
+        Ok(Setup { dir: Path::new(&data).join("pcbash"), pipe: PIPE.into(), command_pipe: COMMAND_PIPE.into(), pcbash: own.with_file_name("pcbash.exe"), filter: real_filter, network: real_network, network_off: network::off, users: win::signed_in })
     }
 }
 
@@ -252,9 +254,13 @@ impl Server {
         };
         if due {
             let rules = json!({"apps": want});
-            let got = match &wire {
-                _ if want.is_empty() => Ok(None),
-                Some(w) => w.set_rules(&rules).map(|_| Some(w.clone())), // with an error the old lists stay
+            let got = match wire {
+                w if want.is_empty() => {
+                    // it first: it could put a list back
+                    drop((w, self.net.lock().unwrap().wire.take()));
+                    (self.setup.network_off)().map(|_| None)
+                }
+                Some(w) => w.set_rules(&rules).map(|_| Some(w)), // with an error the old lists stay
                 None => (self.setup.network)(&rules).map(Some),
             };
             let mut n = self.net.lock().unwrap();
@@ -541,7 +547,7 @@ impl Server {
                     self.network();
                     std::thread::sleep(Duration::from_secs(1));
                 }
-                *self.net.lock().unwrap() = Net::default(); // the PC's network is as it was
+                *self.net.lock().unwrap() = Net::default(); // with the driver the lists stay, as the file rules do
             });
             self.files(wait);
             stop.store(true, SeqCst);

@@ -87,10 +87,12 @@ pub fn install(bytes: &[u8], folder: &Path) -> Res<()> {
 }
 
 pub fn uninstall() -> Res<()> {
+    let asked = pcbash::network::off();
     if sys::exists(DRIVER) {
         let gone = unload_driver();
         sys::delete(DRIVER)?;
         gone?; // also told when the rest worked: the apps are still fenced in
+        asked?;
     }
     sys::remove(&file())
 }

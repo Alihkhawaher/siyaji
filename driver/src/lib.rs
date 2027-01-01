@@ -7,9 +7,12 @@
 //!   2  the log since the last time
 //!   3  how many: rules, fenced programs, log lines lost
 //!   4  fence in one program that was started paused: process number, app number ("Run in sandbox")
+//!   5  which app is this process fenced in as (0: none)
+//!   6  the network lists, 7 what they refused: net.rs
 //! No rules for an app means everything is closed to it.
 #![no_std]
 #![allow(static_mut_refs)]
+mod net;
 mod nt;
 use core::mem::{size_of, zeroed};
 use core::ptr::{addr_of, addr_of_mut, null_mut};
@@ -496,6 +499,8 @@ unsafe extern "system" fn message(_: Ptr, from: *const u8, size: u32, out: *mut 
             *done = 4;
             pcb_copy(out, addr_of!(app).cast(), 4, 0)
         }
+        6 => net::set(from.add(4), size as usize - 4),
+        7 if !out.is_null() => net::read_log(out, room as usize, done),
         _ => INVALID_PARAMETER,
     }
 }
@@ -512,7 +517,8 @@ static OPS: Ops = Ops([op(IRP_MJ_CREATE, Some(open)), op(IRP_MJ_NETWORK_QUERY_OP
 unsafe extern "system" fn unload(_: u32) -> NTSTATUS {
     FltCloseCommunicationPort(PORT);
     PsSetCreateProcessNotifyRoutineEx(process, 1);
-    FltUnregisterFilter(FILTER);
+    FltUnregisterFilter(FILTER); // waits for running messages
+    net::stop();
     set_rules(null_mut(), 0);
     SUCCESS
 }
@@ -534,6 +540,7 @@ pub unsafe extern "system" fn DriverEntry(driver: Ptr, _: Ptr) -> NTSTATUS {
     if s < 0 {
         return s;
     }
+    net::start(driver);
     let mut sd = null_mut();
     s = FltBuildDefaultSecurityDescriptor(&mut sd, FLT_PORT_ALL_ACCESS); // the system and administrators
     if s >= 0 {
@@ -563,6 +570,7 @@ pub unsafe extern "system" fn DriverEntry(driver: Ptr, _: Ptr) -> NTSTATUS {
     }
     if s < 0 {
         FltUnregisterFilter(FILTER);
+        net::stop();
         set_rules(null_mut(), 0); // some may have come in already
     }
     s

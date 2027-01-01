@@ -14,6 +14,86 @@ use windows_sys::Win32::NetworkManagement::WindowsFilteringPlatform::*;
 
 const SUBLAYER: GUID = GUID::from_u128(0x5b6f4c0e_7a52_4f1e_9d3a_70636261_7368);
 
+/// The driver's part: where it is asked, and its names for the questions (driver/src/net.rs). The filters have names of their own.
+const DRIVER_SUBLAYER: GUID = GUID::from_u128(0x5b6f4c0f_7a52_4f1e_9d3a_706362617368);
+const ASKED: [GUID; 4] = [FWPM_LAYER_ALE_AUTH_CONNECT_V4, FWPM_LAYER_ALE_AUTH_CONNECT_V6, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6];
+const fn key(n: u32) -> GUID {
+    GUID { data1: 0x5b6f_4c10 + n, data2: 0x7a52, data3: 0x4f1e, data4: [0x9d, 0x3a, 0x70, 0x63, 0x62, 0x61, 0x73, 0x68] }
+}
+
+/// From now on (on) Windows asks the driver about every connection, or no more. Unlike the filters below, these stay when this process
+/// ends, as the file rules do: an app's list must not open because the service stopped. They go when Windows or its filter engine starts
+/// again (`asked`), and without the driver they let everything through. Done again, it also makes Windows ask about connections that are already open.
+pub fn ask_driver(on: bool) -> Res<()> {
+    unsafe {
+        let mut h = null_mut();
+        check("opening it", FwpmEngineOpen0(null(), 10, null(), null(), &mut h))?;
+        let r = change_driver(h, on);
+        FwpmEngineClose0(h);
+        r
+    }
+}
+
+/// Are all four still there?
+pub fn asked() -> bool {
+    unsafe {
+        let mut h = null_mut();
+        if FwpmEngineOpen0(null(), 10, null(), null(), &mut h) != 0 {
+            return false;
+        }
+        let all = (4..8).all(|n| {
+            let mut f = null_mut();
+            let there = FwpmFilterGetByKey0(h, &key(n), &mut f) == 0;
+            if there {
+                FwpmFreeMemory0(&mut f as *mut _ as *mut *mut c_void);
+            }
+            there
+        });
+        FwpmEngineClose0(h);
+        all
+    }
+}
+
+unsafe fn change_driver(h: HANDLE, on: bool) -> Res<()> {
+    const GONE: [u32; 4] = [0, 0x8032_0001, 0x8032_0003, 0x8032_0007]; // done; there is no such callout, filter, sublayer
+    check("starting a change", FwpmTransactionBegin0(h, 0))?;
+    let r = (|| {
+        let out = |e: u32| check("taking the driver's filters out", if GONE.contains(&e) { 0 } else { e });
+        for n in 0..4 {
+            out(FwpmFilterDeleteByKey0(h, &key(n + 4)))?;
+            out(FwpmCalloutDeleteByKey0(h, &key(n)))?;
+        }
+        out(FwpmSubLayerDeleteByKey0(h, &DRIVER_SUBLAYER))?;
+        if !on {
+            return Ok(());
+        }
+        let mut name = wide("pcbash network lists (driver)");
+        let text = FWPM_DISPLAY_DATA0 { name: name.as_mut_ptr(), description: null_mut() };
+        let layer = FWPM_SUBLAYER0 { subLayerKey: DRIVER_SUBLAYER, displayData: text, weight: 0xFFFF, ..Default::default() };
+        check("adding the driver's layer", FwpmSubLayerAdd0(h, &layer, null_mut()))?;
+        for (n, at) in ASKED.into_iter().enumerate() {
+            let c = FWPM_CALLOUT0 { calloutKey: key(n as u32), displayData: text, applicableLayer: at, ..Default::default() };
+            check("naming the driver", FwpmCalloutAdd0(h, &c, null_mut(), null_mut()))?;
+            let f = FWPM_FILTER0 {
+                filterKey: key(n as u32 + 4),
+                displayData: text,
+                flags: FWPM_FILTER_FLAG_PERMIT_IF_CALLOUT_UNREGISTERED,
+                layerKey: at,
+                subLayerKey: DRIVER_SUBLAYER,
+                action: FWPM_ACTION0 { r#type: FWP_ACTION_CALLOUT_UNKNOWN, Anonymous: FWPM_ACTION0_0 { calloutKey: key(n as u32) } },
+                ..Default::default()
+            };
+            check("adding the driver's filter", FwpmFilterAdd0(h, &f, null_mut(), null_mut()))?;
+        }
+        Ok(())
+    })();
+    if r.is_err() {
+        FwpmTransactionAbort0(h);
+        return r;
+    }
+    check("finishing a change", FwpmTransactionCommit0(h))
+}
+
 /// Programs with the same rules.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Group {
@@ -97,7 +177,7 @@ impl Engine {
             // 10: RPC_C_AUTHN_WINNT
             check("opening it", FwpmEngineOpen0(null(), 10, null(), &session, &mut h))?;
             let mut e = Engine { h, subscription: null_mut(), queue: Box::into_raw(Box::new(Queue::default())), keywords: None, read: (Instant::now(), super::programs::now_filetime()) };
-            let layer = FWPM_SUBLAYER0 { subLayerKey: SUBLAYER, displayData: text, weight: 0xFFFF, ..Default::default() };
+            let layer = FWPM_SUBLAYER0 { subLayerKey: SUBLAYER, displayData: text, weight: 0xFFFE, ..Default::default() }; // after the driver's
             check("adding a layer (does pcbash already run?)", FwpmSubLayerAdd0(h, &layer, null_mut()))?;
             let all = FWPM_NET_EVENT_SUBSCRIPTION0::default();
             check("listening to the log", FwpmNetEventSubscribe1(h, &all, Some(heard), e.queue.cast(), &mut e.subscription))?;

@@ -12,6 +12,7 @@
 
 use serde_json::Value;
 use std::ffi::c_void;
+use std::net::IpAddr;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{
@@ -147,7 +148,73 @@ impl Line {
     }
 }
 
+/// One entry of the network lists, as the driver reads them. The same in driver/src/net.rs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Entry {
+    /// The app has a list: what it lacks is refused.
+    List(u16),
+    /// Nothing is refused, only written down.
+    Monitor(u16),
+    /// An address of the app's list; port 0: any.
+    Address(u16, IpAddr, u16),
+}
+
+impl Entry {
+    pub fn bytes(&self) -> [u8; 24] {
+        let (app, kind, address, port) = match *self {
+            Entry::List(a) => (a, 1u16, None, 0),
+            Entry::Monitor(a) => (a, 2, None, 0),
+            Entry::Address(a, x, p) => (a, 3, Some(x), p),
+        };
+        let mut b = [0; 24];
+        b[..2].copy_from_slice(&app.to_le_bytes());
+        b[2..4].copy_from_slice(&kind.to_le_bytes());
+        b[4..6].copy_from_slice(&port.to_le_bytes());
+        match address {
+            Some(IpAddr::V4(x)) => b[8..12].copy_from_slice(&x.octets()),
+            Some(IpAddr::V6(x)) => {
+                b[6] = 1;
+                b[8..].copy_from_slice(&x.octets());
+            }
+            None => {}
+        }
+        b
+    }
+}
+
+/// One refused connection. The same in driver/src/net.rs.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Connection {
+    /// FILETIME
+    pub time: i64,
+    pub pid: u32,
+    pub more: u32,
+    pub app: u16,
+    /// 1 refused, 2 refused from outside, 11 monitor mode: written down, not refused
+    pub kind: u16,
+    pub port: u16,
+    pub v6: u16,
+    pub address: [u8; 16],
+    pub length: u16,
+    pub program: [u16; 259],
+}
+
+impl Connection {
+    pub fn address(&self) -> IpAddr {
+        match self.v6 {
+            0 => IpAddr::from([self.address[0], self.address[1], self.address[2], self.address[3]]),
+            _ => IpAddr::from(self.address),
+        }
+    }
+    /// As Windows names it: \device\harddiskvolume3\x.exe
+    pub fn program(&self) -> String {
+        String::from_utf16_lossy(&self.program[..(self.length as usize).min(259)]).trim_end_matches('\0').to_lowercase()
+    }
+}
+
 pub struct Filter(HANDLE);
+unsafe impl Send for Filter {} // the handle may be used from any thread
 
 impl Filter {
     pub fn open() -> Res<Filter> {
@@ -181,12 +248,28 @@ impl Filter {
 
     /// What was refused since the last time.
     pub fn log(&self) -> Res<Vec<Line>> {
+        unsafe { self.lines(2) }
+    }
+
+    /// The network lists from now on. A filter from before 2027-01-02, or one that could not reach Windows' network filter: an error.
+    pub fn set_network(&self, entries: &[Entry]) -> Res<()> {
+        let b: Vec<u8> = entries.iter().flat_map(|e| e.bytes()).collect();
+        self.ask(6, &b, &mut []).map(|_| ())
+    }
+
+    /// The connections that were refused since the last time.
+    pub fn network_log(&self) -> Res<Vec<Connection>> {
+        unsafe { self.lines(7) }
+    }
+
+    /// `T` is a line of that log as the driver writes it: plain numbers, its size a multiple of 8.
+    unsafe fn lines<T: Copy>(&self, what: u32) -> Res<Vec<T>> {
         let mut all = vec![];
         loop {
-            let mut b = vec![0u64; 64 * size_of::<Line>() / 8];
-            let bytes = unsafe { std::slice::from_raw_parts_mut(b.as_mut_ptr().cast::<u8>(), b.len() * 8) };
-            let n = self.ask(2, &[], bytes)? / size_of::<Line>();
-            all.extend_from_slice(unsafe { std::slice::from_raw_parts(b.as_ptr().cast::<Line>(), n) });
+            let mut b = vec![0u64; 64 * size_of::<T>() / 8];
+            let bytes = std::slice::from_raw_parts_mut(b.as_mut_ptr().cast::<u8>(), b.len() * 8);
+            let n = self.ask(what, &[], bytes)? / size_of::<T>();
+            all.extend_from_slice(std::slice::from_raw_parts(b.as_ptr().cast::<T>(), n));
             if n < 64 {
                 return Ok(all);
             }
@@ -268,5 +351,15 @@ mod tests {
     #[test]
     fn the_line_has_the_drivers_size() {
         assert_eq!(size_of::<Line>(), 664);
+        assert_eq!(size_of::<Connection>(), 560);
+    }
+
+    #[test]
+    fn list_entries_are_as_the_driver_reads_them() {
+        let b = Entry::Address(7, "192.0.2.1".parse().unwrap(), 53).bytes();
+        assert_eq!(b[..13], [7, 0, 3, 0, 53, 0, 0, 0, 192, 0, 2, 1, 0]);
+        let b = Entry::Address(7, "2001:db8::1".parse().unwrap(), 0).bytes();
+        assert_eq!((b[4], b[6], b[8], b[9], b[23]), (0, 1, 0x20, 0x01, 1));
+        assert_eq!((Entry::List(1).bytes()[2], Entry::Monitor(1).bytes()[2]), (1, 2));
     }
 }

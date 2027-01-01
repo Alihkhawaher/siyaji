@@ -93,7 +93,7 @@ fn server(name: &str, filter: fn() -> Res<Box<dyn Gate>>) -> Box1 {
     let dir = std::env::temp_dir().join(&id);
     let pipe = format!(r"\\.\pipe\{id}");
     let users = || vec![std::env::vars().map(|(k, v)| (k.to_uppercase(), v)).collect()];
-    let s = Server::new(Setup { dir: dir.clone(), pipe: pipe.clone(), command_pipe: pipe.clone() + "-c", pcbash: env!("CARGO_BIN_EXE_pcbash").into(), filter, network: net, users }).unwrap();
+    let s = Server::new(Setup { dir: dir.clone(), pipe: pipe.clone(), command_pipe: pipe.clone() + "-c", pcbash: env!("CARGO_BIN_EXE_pcbash").into(), filter, network: net, network_off: || Ok(()), users }).unwrap();
     s.refresh();
     s.listen().unwrap();
     Box1(s, pipe, dir)
@@ -262,7 +262,7 @@ fn a_broken_rules_file_does_not_empty_the_filter() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("rules.json"), "{ half").unwrap();
     *RULES.lock().unwrap() = b"of an earlier service".to_vec();
-    let s = Server::new(Setup { dir: dir.clone(), pipe: String::new(), command_pipe: String::new(), pcbash: PathBuf::new(), filter: || Ok(Box::new(Fake)), network: net, users: Vec::new }).unwrap();
+    let s = Server::new(Setup { dir: dir.clone(), pipe: String::new(), command_pipe: String::new(), pcbash: PathBuf::new(), filter: || Ok(Box::new(Fake)), network: net, network_off: || Ok(()), users: Vec::new }).unwrap();
     s.refresh();
     assert_eq!(*RULES.lock().unwrap(), b"of an earlier service");
     assert!(s.status().problems[0].contains("can't be read"), "{:?}", s.status().problems);

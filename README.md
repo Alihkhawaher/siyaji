@@ -1,6 +1,6 @@
 # Siyaji
 
-**English** · [العربية](README.ar.md)
+**English** · [العربية](README.ar.md) · **[Project page](https://alihkhawaher.github.io/siyaji/)**
 
 **Your fence. Apps stay outside unless you let them in.**
 
@@ -18,7 +18,7 @@ Tested so far with Claude.
 **[See it explained, with a live animation](https://alihkhawaher.github.io/siyaji/)**
 
 > [!WARNING]
-> **Early development. It doesn't protect your files yet.** The filter works in a virtual machine. [Beta testers](#for-beta-testers) can try it there;
+> **Early development. Not for everyday PCs yet.** The filter works in a virtual machine. [Beta testers](#for-beta-testers) can try it there;
 > don't install it on a PC you need.
 
 > [!IMPORTANT]
@@ -60,7 +60,7 @@ you hand them over, whatever its maker intends and whatever the next update does
 | **Never folders** | Always closed, also inside an allowed folder | works in tests |
 | **Monitor mode** | Refuses nothing and writes down what the app asks for, so you can choose | works in tests |
 | **Log** | Every refusal, kept on your PC | works in tests |
-| **Network filter** | A list of allowed addresses per app, for example only OpenAI for Codex | first version |
+| **Network filter** | A list of allowed addresses per app, for example only OpenAI for Codex. It counts for every program that the app starts, from its first moment | works in tests |
 | **Resolver check** | Finds addresses that look like the maker's but lead to another company ([example](#example-an-address-that-leads-somewhere-else)) | first version |
 | **Settings program** | Add apps, choose folders, read the log | first version |
 | **"Worth a look"** | Marks unusual requests in the log. A hint, not proof | first version |
@@ -88,9 +88,10 @@ you hand them over, whatever its maker intends and whatever the next update does
 |---|---|---|
 | The filter alone | 28 tries to reach a closed file or use an open folder, each without rules, with rules, in monitor mode and after removal | 0 wrong |
 | All parts together | 29 checks with the real driver in a Windows 11 virtual machine | 0 wrong |
+| The network list | 30 checks with the real driver: programs that the app starts, IPv6, UDP, open connections, and the driver taken out and put back while programs connect | 0 wrong |
 | The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and once by hand with the mouse | 0 wrong |
 | The same setup file without test mode | 58 checks in Windows Sandbox (Windows 10) | 0 wrong |
-| The code | 106 automatic tests | all pass |
+| The code | 109 automatic tests | all pass |
 
 Windows did not crash in any of these tests. The program that runs the virtual machine stopped once by itself, before the driver was installed.
 
@@ -133,6 +134,18 @@ none wrong:
 - If the service is ended, the files stay closed, and Windows starts it again.
 - Removing it takes away the driver and the network filter too.
 
+### The network list
+
+A program that the app starts tries to connect at once to an address that is not on the list:
+
+| Version | Got through |
+|---|---|
+| 0.1.1, which looked at the list of running programs | 19 of 40 |
+| Now, with the list in the driver | 0 of 40, and 0 of 20 for a program that *that* program starts |
+
+Windows now asks the driver about each connection and names the process. So your own copy of the same program stays free, and the log says
+which one it was. If the service is ended, the list stays in force.
+
 ### The apps
 
 | | Claude Desktop 20.10192.1 | Codex desktop 26.1218.14179.0 |
@@ -161,7 +174,6 @@ none wrong:
 | **Windows 10** with the driver | The setup and the window are tested there, the driver is not |
 | Real PCs, other security programs, and "Memory integrity" switched on | So far only virtual machines |
 | A week of normal work, and speed | Short tests don't show slow leaks or a slower PC |
-| A program that an app starts, in its first moment on the network | In an earlier test 7 of 20 such connections got through. Known, not fixed |
 | A review by a person who knows Windows drivers | Three AI models reviewed the driver. The faults that were confirmed are fixed or listed under [Limits](#limits) |
 
 You can help with most of these: [for beta testers](#for-beta-testers).
@@ -177,7 +189,7 @@ a real PC.
 | **1b** | Claude and Codex start behind the filter, nobody signed in | Claude done. Codex: monitor mode done, everything closed still to come |
 | **1c** | All parts together: service, driver, network filter, settings, setup | done |
 | **2** | Both apps signed in, with a made-up project | being prepared |
-| **3** | Where the apps connect | planned, needs the network filter |
+| **3** | Where the apps connect | first 30 seconds done, nobody signed in. Signed in: planned |
 | **4** | Windows 10, a week of normal work, and speed | planned |
 
 ### Stage 1: does the filter hold?
@@ -240,7 +252,8 @@ Claude or Codex app ──► file filter ──► its own folders, Windows, wh
         └─ agent ──► pcbash ──► your projects
 ```
 
-- **The filter** is a small Windows driver. It looks at every file the app opens and answers yes or no. It never changes a file.
+- **The filter** is a small Windows driver. It looks at every file the app opens and every connection it makes, and answers yes or no. It never
+  changes a file, and doesn't see what a connection carries.
 - **Every program the app starts** is inside the same fence.
 - **Programs that are not listed** are not touched.
 
@@ -273,11 +286,12 @@ For the rest you decide, because many honest services use another company's serv
 - it runs with administrator rights, because then it can change the rules.
 
 **An app can still connect elsewhere when**
-- it starts another program, such as Git: in its first moment that program can connect before it is filtered. The app's own programs don't have
-  this gap;
-- you run the same program yourself at that time. Then it stays open, so that yours keeps working;
+- the driver is not installed. Then programs that it starts, such as Git, can connect in their first moment, and a program that you run
+  yourself at the same time stays open;
+- it starts before the Siyaji service, right after Windows started;
+- it was already running when the list came. Then the same gaps count for what it starts. Start it again;
 - the other site shares its address with an allowed one. Windows' filter sees addresses, not names;
-- it puts data into the name that it looks up, or hands it to another program on your PC.
+- it puts data into the name that it looks up, or hands it to another program on your PC, such as a proxy or VPN program.
 
 **Siyaji does not**
 - hide hardware details, account names, running programs or open ports;
@@ -427,6 +441,7 @@ You need Rust (stable, MSVC), Visual Studio 2022 with the C++ tools, and the Win
 | The driver | Unpack Microsoft's NuGet package `microsoft.windows.wdk.x64` 10.0.26100.6584 into `.wdk\x`, then `pwsh driver\build.ps1`. The result is `driver\target\pcbash.sys`, not signed |
 | The filter's test | `tests\vm\filter.ps1`, **only in a virtual machine with a snapshot** |
 | The test of all parts together | `tests\vm\service.ps1`, in the same virtual machine |
+| The network list's test | `tests\vm\network.ps1`, in the same virtual machine |
 | A test with a real app | `tests\vm\app.ps1`, in the same virtual machine |
 
 The driver is written in Rust, except `driver\copy.c`: Rust can't catch a bad address inside Windows' kernel. The build compares every
