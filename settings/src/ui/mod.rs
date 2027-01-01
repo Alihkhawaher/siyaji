@@ -106,7 +106,7 @@ struct Adding {
     page: u8,
     /// what it can open from the start, and for which name it was looked up
     own: Vec<String>,
-    own_for: String,
+    own_for: (String, String),
     ask: bool,
     running: Vec<(String, String)>,
     search: String,

@@ -264,8 +264,9 @@ impl Env {
     }
 
     /// The folders under AppData and ProgramData that carry the app's name, and the temporary folder: what a new app can open from the
-    /// start. As they stand in rules.json.
-    pub fn own_folders(&self, app: &str) -> Vec<String> {
+    /// start. As they stand in rules.json. An app from the Microsoft Store also gets the two that belong to its package, whatever it is called here:
+    /// Codex doesn't start when it may not look into `ProgramData\OpenAI\Codex`, even if nothing is there.
+    pub fn own_folders(&self, app: &str, program: &str) -> Vec<String> {
         let drive = self.user.get(..2).unwrap_or("C:");
         let roots = ["Roaming", "Local", "LocalLow"].map(|x| format!("{}\\AppData\\{x}", self.user));
         let mut out = vec![];
@@ -275,7 +276,30 @@ impl Env {
             names.sort();
             out.extend(names.iter().map(|p| self.short(p)));
         }
+        for p in self.package_folders(program) {
+            let p = self.short(&p);
+            if !out.iter().any(|o| o.eq_ignore_ascii_case(&p)) {
+                out.push(p);
+            }
+        }
         out.push("%TEMP%".into());
+        out
+    }
+
+    /// `…\WindowsApps\OpenAI.Codex_26.1_x64__2p2n\…`: its data is in `AppData\Local\Packages\OpenAI.Codex_2p2n`, and for all users in `ProgramData\OpenAI\Codex`.
+    fn package_folders(&self, program: &str) -> Vec<String> {
+        const STORE: &str = "\\windowsapps\\";
+        let Some(at) = program.to_ascii_lowercase().find(STORE) else { return vec![] };
+        let package = program[at + STORE.len()..].split('\\').next().unwrap_or("");
+        let (Some((name, _)), Some((_, maker))) = (package.split_once('_'), package.rsplit_once("__")) else { return vec![] };
+        if name.is_empty() || maker.is_empty() {
+            return vec![];
+        }
+        let mut out = vec![format!("{}\\AppData\\Local\\Packages\\{name}_{maker}", self.user)];
+        // Microsoft's folder holds parts of Windows
+        if let Some((company, app)) = name.split_once('.').filter(|(c, a)| !c.is_empty() && !a.is_empty() && !c.to_ascii_lowercase().starts_with("microsoft")) {
+            out.push(format!("{}\\ProgramData\\{company}\\{app}", self.user.get(..2).unwrap_or("C:")));
+        }
         out
     }
 
@@ -504,11 +528,24 @@ mod tests {
             std::fs::create_dir_all(root.join("AppData").join(d)).unwrap();
         }
         let e = Env { temp: format!("{user}\\AppData\\Local\\Temp"), user, personal: vec![] };
-        let (own, short, secret) = (e.own_folders("Example Chat"), e.own_folders("Ex"), e.own_folders("Bitwarden"));
+        let (own, short, secret) = (e.own_folders("Example Chat", "C:\\x\\a.exe"), e.own_folders("Ex", ""), e.own_folders("Bitwarden", ""));
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(own, ["%APPDATA%\\Example Chat", "%LOCALAPPDATA%\\ExampleChat-3p", "%TEMP%"]);
         assert_eq!(short, ["%TEMP%"], "two letters fit too much");
         assert_eq!(secret, ["%TEMP%"], "never what holds passwords");
+    }
+
+    #[test]
+    fn a_store_app_gets_the_folders_of_its_package() {
+        let of = |p: &str| Env::demo().own_folders("No such app", p);
+        let codex = ["%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2n", "C:\\ProgramData\\OpenAI\\Codex", "%TEMP%"];
+        assert_eq!(of("C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1_x64__2p2n\\app\\ChatGPT.exe"), codex);
+        assert_eq!(of("C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1_x64__2p2n"), codex);
+        assert_eq!(of("C:\\Program Files\\WindowsApps\\Claude_20.1_x64__abc"), ["%LOCALAPPDATA%\\Packages\\Claude_abc", "%TEMP%"]);
+        assert_eq!(of("C:\\Program Files\\WindowsApps\\Microsoft.Paint_1_x64__8we"), ["%LOCALAPPDATA%\\Packages\\Microsoft.Paint_8we", "%TEMP%"]);
+        for no in ["C:\\Program Files\\WindowsApps", "C:\\Program Files\\WindowsApps\\", "C:\\Program Files\\WindowsApps\\x", "C:\\Program Files\\WindowsApps\\.._1__", "C:\\Apps\\a.exe"] {
+            assert_eq!(of(no), ["%TEMP%"], "{no}");
+        }
     }
 
     #[test]

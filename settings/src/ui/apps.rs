@@ -16,7 +16,7 @@ impl Adding {
         } else {
             win::running_apps()
         };
-        Adding { name: String::new(), program: String::new(), page: 1, own: vec![], own_for: String::new(), ask: false, running, search: String::new() }
+        Adding { name: String::new(), program: String::new(), page: 1, own: vec![], own_for: Default::default(), ask: false, running, search: String::new() }
     }
 }
 
@@ -511,9 +511,10 @@ impl App {
                     }
                     let good = !part && !wide && !have;
                     if good {
-                        if a.own_for != a.name.trim() {
-                            a.own_for = a.name.trim().into();
-                            a.own = if self.start.demo { ["%APPDATA%\\ExampleChat", "%LOCALAPPDATA%\\ExampleChat", "%TEMP%"].map(String::from).into() } else { self.env.own_folders(&a.own_for) };
+                        let now = (a.name.trim().to_string(), a.program.clone());
+                        if a.own_for != now {
+                            a.own_for = now;
+                            a.own = if self.start.demo { ["%APPDATA%\\ExampleChat", "%LOCALAPPDATA%\\ExampleChat", "%TEMP%"].map(String::from).into() } else { self.env.own_folders(&a.own_for.0, &a.program) };
                         }
                         ui.add_space(12.0);
                         ui.label(bold(f("from-start", &[("app", a.name.trim())]), theme::BODY));
