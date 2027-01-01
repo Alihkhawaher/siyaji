@@ -1,0 +1,47 @@
+# pcbash: starts Claude and Codex with limited access on this PC; their agents reach the files through it. Two programs:
+# pcbash.exe (the command) and pcbash-service.exe (the service, the tray and the setup).
+[package]
+name = "pcbash"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+autobins = false
+
+[lib]
+name = "pcbash"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pcbash"
+path = "src/main.rs"
+
+[[bin]]
+name = "pcbash-service"
+path = "src/service.rs"
+
+# the test of the filter, tests/vm/filter.ps1
+[[bin]]
+name = "probe"
+path = "tests/vm/probe.rs"
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
+  "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust",
+  "Win32_Storage_FileSystem", "Win32_Storage_InstallableFileSystems", "Win32_System_Environment", "Win32_System_Com", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO",
+  "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Services",
+  "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

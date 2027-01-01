@@ -1,0 +1,44 @@
+//! Every size and place in src/nt.rs, against layout.txt from Microsoft's headers.
+#[path = "../src/nt.rs"]
+mod nt;
+use nt::*;
+use std::mem::{offset_of, size_of};
+
+#[test]
+fn the_same_as_microsofts_headers() {
+    let t = include_str!("../layout.txt");
+    let want = |k: &str| -> i64 { t.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(' ')?.parse().ok()).unwrap_or_else(|| panic!("{k} is not in layout.txt")) };
+    let mut n = 0;
+    let mut is = |k: &str, have: i64| {
+        assert_eq!(have, want(k), "{k}");
+        n += 1;
+    };
+    macro_rules! size { ($($t:ident),*) => { $(is(stringify!($t), size_of::<$t>() as i64);)* } }
+    macro_rules! at { ($t:ident: $($f:ident),*) => { $(is(concat!(stringify!($t), ".", stringify!($f)), offset_of!($t, $f) as i64);)* } }
+    macro_rules! value { ($($t:ident),*) => { $(is(stringify!($t), $t as i64);)* } }
+    size!(FLT_REGISTRATION, FLT_OPERATION_REGISTRATION, PS_CREATE_NOTIFY_INFO, OBJECT_ATTRIBUTES, UNICODE_STRING);
+    at!(FLT_REGISTRATION: Version, Flags, ContextRegistration, OperationRegistration, FilterUnloadCallback, InstanceSetupCallback);
+    at!(FLT_OPERATION_REGISTRATION: Flags, PreOperation, PostOperation);
+    at!(FLT_CALLBACK_DATA: Flags, Iopb, RequestorMode);
+    at!(FLT_IO_PARAMETER_BLOCK: MajorFunction, Parameters, TargetFileObject, TargetInstance);
+    at!(IO_SECURITY_CONTEXT: DesiredAccess);
+    at!(FLT_FILE_NAME_INFORMATION: Name, Volume);
+    at!(PS_CREATE_NOTIFY_INFO: ParentProcessId, FileObject, CreationStatus);
+    at!(FILE_RENAME_INFORMATION: RootDirectory, FileNameLength, FileName);
+    at!(OBJECT_ATTRIBUTES: ObjectName, Attributes, SecurityDescriptor);
+    value!(FLT_REGISTRATION_VERSION, IRP_MJ_CREATE, IRP_MJ_NETWORK_QUERY_OPEN, IRP_MJ_OPERATION_END, IRP_MJ_SET_INFORMATION);
+    value!(FLT_PREOP_SUCCESS_NO_CALLBACK, FLT_PREOP_COMPLETE, FLT_PREOP_DISALLOW_FASTIO, FLT_PORT_ALL_ACCESS);
+    value!(FILE_OPEN_BY_FILE_ID, FILE_DELETE_ON_CLOSE, POOL_FLAG_PAGED, OBJ_KERNEL_HANDLE, OBJ_CASE_INSENSITIVE);
+    let p = offset_of!(FLT_IO_PARAMETER_BLOCK, Parameters);
+    is("FLT_CALLBACK_DATA.IoStatus", offset_of!(FLT_CALLBACK_DATA, Status) as i64);
+    is("PS_CREATE_NOTIFY_INFO.CreatingThreadId", offset_of!(PS_CREATE_NOTIFY_INFO, CreatingProcess) as i64);
+    is("FLT_IO_PARAMETER_BLOCK.Parameters.Create.SecurityContext", (p + offset_of!(Create, SecurityContext)) as i64);
+    is("FLT_IO_PARAMETER_BLOCK.Parameters.Create.Options", (p + offset_of!(Create, Options)) as i64);
+    is("FLT_IO_PARAMETER_BLOCK.Parameters.SetFileInformation.FileInformationClass", (p + offset_of!(SetFile, FileInformationClass)) as i64);
+    is("FLT_IO_PARAMETER_BLOCK.Parameters.SetFileInformation.InfoBuffer", (p + offset_of!(SetFile, InfoBuffer)) as i64);
+    is("EX_PUSH_LOCK", size_of::<usize>() as i64);
+    assert_eq!(NORMALIZED as i64, want("FLT_FILE_NAME_NORMALIZED") | want("FLT_FILE_NAME_QUERY_DEFAULT"));
+    assert_eq!(OPENED as i64, want("FLT_FILE_NAME_OPENED") | want("FLT_FILE_NAME_QUERY_DEFAULT"));
+    assert_eq!([10, 11, 65, 72], ["FileRenameInformation", "FileLinkInformation", "FileRenameInformationEx", "FileLinkInformationEx"].map(want));
+    println!("{n} compared");
+}

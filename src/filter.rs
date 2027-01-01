@@ -1,0 +1,205 @@
+//! Talks to the file filter (`driver/`): gives it the rules, reads its log. Needs administrator rights.
+//!
+//! The rules are a JSON file:
+//!   { "apps": [ { "name": "Claude", "program": "C:\\...\\AnthropicClaude",
+//!                 "folders": [ { "path": "%APPDATA%\\Claude", "write": true }, { "path": "C:\\Windows" } ] } ] }
+//! `program` is the app's file, or a folder: every program in it. What the app starts is fenced in with it. Its own program folder can
+//! always be read. Everything that is not listed is closed. Two more entries of an app:
+//!   "monitor": true        nothing is refused; the log shows what would have been, so the user can choose
+//!   "never": [ "C:\\..." ]   closed also in monitor mode, and inside an allowed folder; network shares are
+//!                            closed with it, because a folder of this PC can be reached as one
+
+use serde_json::Value;
+use std::ffi::c_void;
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+use windows_sys::Win32::Storage::FileSystem::QueryDosDeviceW;
+use windows_sys::Win32::Storage::InstallableFileSystems::{FilterConnectCommunicationPort, FilterSendMessage};
+use windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW;
+
+pub type Res<T> = Result<T, String>;
+
+const APP: u16 = 1;
+const READ: u16 = 2;
+const WRITE: u16 = 3;
+const MONITOR: u16 = 4;
+const NEVER: u16 = 5;
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+fn expand(s: &str) -> String {
+    let mut b = vec![0u16; 32768];
+    let n = unsafe { ExpandEnvironmentStringsW(wide(s).as_ptr(), b.as_mut_ptr(), b.len() as u32) } as usize;
+    String::from_utf16_lossy(&b[..n.clamp(1, b.len()) - 1])
+}
+
+/// C:\x as the kernel names it: \Device\HarddiskVolume3\x
+pub fn kernel_path(path: &str) -> Res<String> {
+    let p = expand(path).replace('/', "\\");
+    let (drive, rest) = p.split_at_checked(2).ok_or(format!("{path}: not a full path"))?;
+    if !drive.ends_with(':') || !rest.starts_with('\\') || p.contains('%') || p.split('\\').any(|x| x == ".." || x == ".") {
+        return Err(format!("{path}: not a full path like C:\\folder"));
+    }
+    let mut b = vec![0u16; 1024];
+    if unsafe { QueryDosDeviceW(wide(drive).as_ptr(), b.as_mut_ptr(), b.len() as u32) } == 0 {
+        return Err(format!("{path}: there is no drive {drive}"));
+    }
+    let dev = String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(0)]);
+    Ok(format!("{dev}{}", rest.trim_end_matches('\\')))
+}
+
+/// A rule file, as the filter wants it.
+pub fn rules(json: &str) -> Res<Vec<u8>> {
+    let v: Value = serde_json::from_str(json).map_err(|e| format!("the rules can't be read: {e}"))?;
+    let mut out = vec![];
+    let mut add = |app: u16, kind: u16, path: &str| -> Res<()> {
+        let t: Vec<u16> = kernel_path(path)?.encode_utf16().collect();
+        for x in [app, kind, (t.len() * 2) as u16, 0].iter().chain(&t) {
+            out.extend(x.to_le_bytes());
+        }
+        Ok(())
+    };
+    for (i, a) in v["apps"].as_array().ok_or("the rules have no \"apps\"")?.iter().enumerate() {
+        let app = i as u16 + 1;
+        let program = a["program"].as_str().ok_or(format!("app {app} has no \"program\""))?;
+        add(app, APP, program)?;
+        let own = if program.to_lowercase().ends_with(".exe") { program.rsplit_once('\\').map_or(program, |x| x.0) } else { program };
+        add(app, READ, own)?;
+        for f in a["folders"].as_array().into_iter().flatten() {
+            let p = f["path"].as_str().ok_or(format!("app {app}: a folder has no \"path\""))?;
+            add(app, if f["write"] == true { WRITE } else { READ }, p)?;
+        }
+        if a["monitor"] == true {
+            add(app, MONITOR, program)?;
+        }
+        for n in a["never"].as_array().into_iter().flatten() {
+            add(app, NEVER, n.as_str().ok_or(format!("app {app}: \"never\" is a list of folders"))?)?;
+        }
+    }
+    Ok(out)
+}
+
+/// One refused access. The same in driver/src/lib.rs.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Line {
+    pub time: i64,
+    pub pid: u32,
+    pub access: u32,
+    pub app: u16,
+    pub kind: u16,
+    pub length: u16,
+    pub more: u16,
+    pub name: [u16; 320],
+}
+
+impl Line {
+    pub fn path(&self) -> String {
+        String::from_utf16_lossy(&self.name[..(self.length as usize).min(320)])
+    }
+    pub fn what(&self) -> &'static str {
+        match self.kind % 10 {
+            1 => "read",
+            2 => "change",
+            _ => "move",
+        }
+    }
+    /// Monitor mode: written down, not refused.
+    pub fn allowed(&self) -> bool {
+        self.kind >= 10
+    }
+}
+
+pub struct Filter(HANDLE);
+
+impl Filter {
+    pub fn open() -> Res<Filter> {
+        let mut h: HANDLE = null_mut();
+        match unsafe { FilterConnectCommunicationPort(wide("\\pcbash").as_ptr(), 0, null(), 0, null_mut(), &mut h) } {
+            0 => Ok(Filter(h)),
+            e => Err(format!("the filter doesn't answer: is it loaded, and is this an administrator? (0x{e:08X})")),
+        }
+    }
+
+    fn ask(&self, what: u32, more: &[u8], out: &mut [u8]) -> Res<usize> {
+        let m: Vec<u8> = what.to_le_bytes().iter().chain(more).copied().collect();
+        let mut n = 0u32;
+        let (o, len) = if out.is_empty() { (null_mut(), 0) } else { (out.as_mut_ptr() as *mut c_void, out.len() as u32) };
+        match unsafe { FilterSendMessage(self.0, m.as_ptr().cast(), m.len() as u32, o, len, &mut n) } {
+            0 => Ok(n as usize),
+            e => Err(format!("the filter refused message {what} (0x{e:08X})")),
+        }
+    }
+
+    pub fn set_rules(&self, rules: &[u8]) -> Res<()> {
+        self.ask(1, rules, &mut []).map(|_| ())
+    }
+
+    /// Rules, fenced programs, lost log lines.
+    pub fn status(&self) -> Res<[u32; 3]> {
+        let mut b = [0u8; 12];
+        self.ask(3, &[], &mut b)?;
+        Ok([0, 4, 8].map(|i| u32::from_le_bytes(b[i..i + 4].try_into().unwrap())))
+    }
+
+    /// What was refused since the last time.
+    pub fn log(&self) -> Res<Vec<Line>> {
+        let mut all = vec![];
+        loop {
+            let mut b = vec![0u64; 64 * size_of::<Line>() / 8];
+            let bytes = unsafe { std::slice::from_raw_parts_mut(b.as_mut_ptr().cast::<u8>(), b.len() * 8) };
+            let n = self.ask(2, &[], bytes)? / size_of::<Line>();
+            all.extend_from_slice(unsafe { std::slice::from_raw_parts(b.as_ptr().cast::<Line>(), n) });
+            if n < 64 {
+                return Ok(all);
+            }
+        }
+    }
+
+    /// Fences in a program that was started paused.
+    pub fn fence(&self, pid: u32, app: u32) -> Res<()> {
+        let m: Vec<u8> = [pid, app].iter().flat_map(|x| x.to_le_bytes()).collect();
+        self.ask(4, &m, &mut []).map(|_| ())
+    }
+}
+
+impl Drop for Filter {
+    fn drop(&mut self) {
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rules_become_what_the_filter_reads() {
+        let r = rules(r#"{"apps":[{"program":"C:\\App\\a.exe","folders":[{"path":"C:\\Data\\","write":true}],"monitor":true,"never":["C:\\Keys"]}]}"#).unwrap();
+        let w: Vec<u16> = r.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let (mut at, mut got) = (0, vec![]);
+        while at < w.len() {
+            let n = w[at + 2] as usize / 2;
+            got.push((w[at], w[at + 1], String::from_utf16_lossy(&w[at + 4..at + 4 + n])));
+            at += 4 + n;
+        }
+        let kinds: Vec<_> = got.iter().map(|g| (g.0, g.1)).collect();
+        assert_eq!(kinds, [(1, APP), (1, READ), (1, WRITE), (1, MONITOR), (1, NEVER)]);
+        assert!(got[0].2.starts_with("\\Device\\") && got[0].2.ends_with("\\App\\a.exe"));
+        assert!(got[1].2.ends_with("\\App") && got[2].2.ends_with("\\Data"));
+    }
+
+    #[test]
+    fn a_path_that_is_not_full_is_refused() {
+        for p in ["", "x", "folder\\x", "C:x", "\\\\server\\x", "C:\\a\\..\\b", "%NOT_THERE%\\x"] {
+            assert!(kernel_path(p).is_err(), "{p}");
+        }
+    }
+
+    #[test]
+    fn the_line_has_the_drivers_size() {
+        assert_eq!(size_of::<Line>(), 664);
+    }
+}

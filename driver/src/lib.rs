@@ -1,0 +1,509 @@
+//! The file filter. A listed app, and every program it starts, opens only what its rules allow. All else gets "access denied" and
+//! a line in the log. Nothing is changed or faked, and programs that are not listed are not touched.
+//!
+//! The rules come from pcbash-service (an administrator or the system) through the port \pcbash:
+//!   1  new rules: count, then per rule app number, kind, length, text. The kinds:
+//!        1 the app's program, 2 read, 3 read and write, 4 monitor (nothing is refused, only written down), 5 never, also in monitor mode
+//!   2  the log since the last time
+//!   3  how many: rules, fenced programs, log lines lost
+//!   4  fence in one program that was started paused: process number, app number ("Run in sandbox")
+//! No rules for an app means everything is closed to it.
+#![no_std]
+#![allow(static_mut_refs)]
+mod nt;
+use core::mem::{size_of, zeroed};
+use core::ptr::{addr_of_mut, null_mut};
+use core::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
+use nt::*;
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    unsafe { KeBugCheckEx(0xE0C0_BA54, 0, 0, 0, 0) }
+}
+
+const TAG: u32 = u32::from_le_bytes(*b"pcbF");
+const APP: u16 = 1; // 2: read only
+const WRITE: u16 = 3;
+const MONITOR: u16 = 4;
+const NEVER: u16 = 5;
+const MAX_RULES: usize = 256 * 1024; // bytes
+
+static mut FILTER: Ptr = null_mut();
+static mut PORT: Ptr = null_mut();
+
+// ---------------------------------------------------------------- who is fenced in
+
+/// Process number << 16 | app number; 0 is free. Read for every file that any program opens, so without a lock.
+static FENCED: [AtomicU64; 2048] = [const { AtomicU64::new(0) }; 2048];
+/// No entry beyond this one is used.
+static HIGHEST: AtomicUsize = AtomicUsize::new(0);
+
+fn app_of(pid: usize) -> Option<u16> {
+    let n = HIGHEST.load(Acquire);
+    FENCED.iter().take(n).map(|e| e.load(Relaxed)).find(|e| *e != 0 && (*e >> 16) as usize == pid).map(|e| e as u16)
+}
+
+fn fence(pid: usize, app: u16) -> bool {
+    let v = (pid as u64) << 16 | app as u64;
+    for (i, e) in FENCED.iter().enumerate() {
+        if e.compare_exchange(0, v, AcqRel, Relaxed).is_ok() {
+            HIGHEST.fetch_max(i + 1, AcqRel);
+            return true;
+        }
+    }
+    false
+}
+
+fn forget(pid: usize) {
+    let n = HIGHEST.load(Acquire);
+    for e in FENCED.iter().take(n) {
+        if (e.load(Relaxed) >> 16) as usize == pid {
+            e.store(0, Release);
+        }
+    }
+}
+
+unsafe extern "system" fn process(_: Ptr, pid: usize, info: *mut PS_CREATE_NOTIFY_INFO) {
+    if info.is_null() {
+        return forget(pid);
+    }
+    let i = &mut *info;
+    // what a fenced program starts is fenced like it, also when it names another parent
+    let app = app_of(i.ParentProcessId).or_else(|| app_of(i.CreatingProcess)).or_else(|| listed(i.FileObject));
+    let Some(app) = app else { return };
+    if !fence(pid, app) {
+        i.CreationStatus = NO_RESOURCES; // better not started than not fenced
+    }
+}
+
+/// Is this program's file one of the apps?
+unsafe fn listed(file: Ptr) -> Option<u16> {
+    if file.is_null() {
+        return None;
+    }
+    let mut n = null_mut();
+    if FltGetFileNameInformationUnsafe(file, null_mut(), NORMALIZED, &mut n) < 0 {
+        return None;
+    }
+    let mut found = None;
+    rules(|r| {
+        if r.kind == APP && below(&r.path, &(*n).Name) {
+            found = Some(r.app);
+        }
+        found.is_none()
+    });
+    FltReleaseFileNameInformation(n);
+    found
+}
+
+// ---------------------------------------------------------------- the rules
+
+struct Rule {
+    app: u16,
+    kind: u16,
+    path: UNICODE_STRING,
+}
+
+static mut RULES_LOCK: usize = 0;
+static mut RULES: *mut u8 = null_mut(); // as they came, checked by valid()
+static mut RULES_SIZE: usize = 0;
+static RULES_COUNT: AtomicU32 = AtomicU32::new(0);
+
+/// The rule at `at` and where the next one is. 8 bytes: app, kind, length in bytes, 0; then the text.
+unsafe fn rule(b: *const u8, size: usize, at: usize) -> Option<(Rule, usize)> {
+    if size < 8 || at > size - 8 {
+        return None;
+    }
+    let p = b.add(at) as *const u16;
+    let (app, kind, len) = (*p, *p.add(1), *p.add(2));
+    let end = at + 8 + len as usize;
+    if end > size {
+        return None;
+    }
+    Some((Rule { app, kind, path: UNICODE_STRING { Length: len, MaximumLength: len, Buffer: p.add(4) } }, end))
+}
+
+unsafe fn rules(mut each: impl FnMut(&Rule) -> bool) {
+    FltAcquirePushLockShared(addr_of_mut!(RULES_LOCK));
+    let mut at = 0;
+    while let Some((r, next)) = rule(RULES, RULES_SIZE, at) {
+        if !each(&r) {
+            break;
+        }
+        at = next;
+    }
+    FltReleasePushLock(addr_of_mut!(RULES_LOCK));
+}
+
+unsafe fn set_rules(from: *const u8, size: usize) -> NTSTATUS {
+    if size > MAX_RULES || size % 2 != 0 {
+        return INVALID_PARAMETER;
+    }
+    let mut new: *mut u8 = null_mut();
+    let mut count = 0;
+    if size > 0 {
+        new = ExAllocatePool2(POOL_FLAG_PAGED, size, TAG) as *mut u8;
+        if new.is_null() {
+            return NO_RESOURCES;
+        }
+        let mut s = pcb_copy(new, from, size, 1);
+        let mut at = 0;
+        while s >= 0 && at < size {
+            match rule(new, size, at) {
+                // an empty path would allow everything
+                Some((r, next)) if r.app != 0 && (APP..=NEVER).contains(&r.kind) && r.path.Length >= 4 && r.path.Length % 2 == 0 => {
+                    at = next;
+                    count += 1;
+                }
+                _ => s = INVALID_PARAMETER,
+            }
+        }
+        if s < 0 {
+            ExFreePoolWithTag(new.cast(), TAG);
+            return s;
+        }
+    }
+    FltAcquirePushLockExclusive(addr_of_mut!(RULES_LOCK));
+    let old = RULES;
+    RULES = new;
+    RULES_SIZE = size;
+    RULES_COUNT.store(count, Relaxed);
+    FltReleasePushLock(addr_of_mut!(RULES_LOCK));
+    if !old.is_null() {
+        ExFreePoolWithTag(old.cast(), TAG);
+    }
+    SUCCESS
+}
+
+unsafe fn char_at(s: &UNICODE_STRING, byte: u16) -> u16 {
+    *s.Buffer.add(byte as usize / 2)
+}
+
+/// Is `name` this folder or file, or inside it?
+unsafe fn below(folder: &UNICODE_STRING, name: &UNICODE_STRING) -> bool {
+    RtlPrefixUnicodeString(folder, name, 1) != 0
+        && (name.Length == folder.Length || matches!(char_at(name, folder.Length), 0x5C | 0x3A) || char_at(folder, folder.Length - 2) == 0x5C)
+}
+
+struct Fixed(UNICODE_STRING);
+unsafe impl Sync for Fixed {}
+impl core::ops::Deref for Fixed {
+    type Target = UNICODE_STRING;
+    fn deref(&self) -> &UNICODE_STRING {
+        &self.0
+    }
+}
+const fn chars<const N: usize>(b: &[u8; N]) -> [u16; N] {
+    let mut o = [0; N];
+    let mut i = 0;
+    while i < N {
+        o[i] = b[i] as u16;
+        i += 1;
+    }
+    o
+}
+static NETWORK_TEXT: [u16; 11] = chars(b"\\Device\\Mup");
+static NETWORK: Fixed = Fixed(UNICODE_STRING { Length: 22, MaximumLength: 22, Buffer: NETWORK_TEXT.as_ptr() });
+
+enum May {
+    Yes,
+    OnlyRead,
+    /// On the way to an allowed folder: it may be looked at, but not listed.
+    PassBy,
+    No,
+}
+
+/// What the rules say, and whether the app is only monitored here.
+unsafe fn may(app: u16, name: Option<&UNICODE_STRING>) -> (May, bool) {
+    let (mut best, mut monitor, mut never) = (May::No, false, false);
+    rules(|r| {
+        if r.app != app || r.kind == APP {
+            return true;
+        }
+        if r.kind == MONITOR {
+            monitor = true;
+            return true;
+        }
+        let Some(name) = name else { return true };
+        if r.kind == NEVER {
+            // a "never" folder of this PC can also be reached as a network share: with such a folder, shares stay closed too
+            never = below(&r.path, name) || below(&NETWORK, name);
+        } else if below(&r.path, name) {
+            if r.kind == WRITE || !matches!(best, May::Yes) {
+                best = if r.kind == WRITE { May::Yes } else { May::OnlyRead };
+            }
+        } else if matches!(best, May::No) && below(name, &r.path) {
+            best = May::PassBy;
+        }
+        !never
+    });
+    if never { (May::No, false) } else { (best, monitor) }
+}
+
+// ---------------------------------------------------------------- the files
+
+const LIST: u32 = 1; // FILE_LIST_DIRECTORY, FILE_READ_DATA
+/// Changing data, attributes, permissions or owner, deleting; also "everything", "write" and "as much as I may get".
+const CHANGE: u32 = 0x2 | 0x4 | 0x10 | 0x40 | 0x100 | 0x1_0000 | 0x4_0000 | 0x8_0000 | 0x1000_0000 | 0x4000_0000 | 0x0200_0000;
+
+unsafe fn refuse(d: &mut FLT_CALLBACK_DATA) -> i32 {
+    d.Status = ACCESS_DENIED;
+    d.Information = 0;
+    FLT_PREOP_COMPLETE
+}
+
+unsafe extern "system" fn open(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Ptr) -> i32 {
+    let d = &mut *data;
+    if d.RequestorMode == 0 {
+        return FLT_PREOP_SUCCESS_NO_CALLBACK; // Windows itself
+    }
+    let pid = FltGetRequestorProcessId(d);
+    let Some(app) = app_of(pid as usize) else { return FLT_PREOP_SUCCESS_NO_CALLBACK };
+    let c = (*d.Iopb).Parameters.Create;
+    let access = if c.SecurityContext.is_null() { 0 } else { (*c.SecurityContext).DesiredAccess };
+    let changes = access & CHANGE != 0 || c.Options & FILE_DELETE_ON_CLOSE != 0 || c.Options >> 24 != 1;
+    let mut n = null_mut();
+    // the full name; for a file that isn't there, the name as the program wrote it
+    if FltGetFileNameInformation(d, NORMALIZED, &mut n) < 0 && FltGetFileNameInformation(d, OPENED, &mut n) < 0 {
+        // the name can't be known: closed, except in monitor mode
+        let monitor = may(app, None).1;
+        log(pid, app, if monitor { 11 } else { 1 }, access, None);
+        return if monitor { FLT_PREOP_SUCCESS_NO_CALLBACK } else { refuse(d) };
+    }
+    let i = &*n;
+    let (rule, monitor) = may(app, Some(&i.Name));
+    let ok = if c.Options & FILE_OPEN_BY_FILE_ID != 0 {
+        false // by number: its folder can't be known here
+    } else if i.Name.Length <= i.Volume.Length {
+        access & (CHANGE | LIST) == 0 // the drive itself: questions about it, not its contents
+    } else {
+        match rule {
+            May::Yes => true,
+            May::OnlyRead => !changes,
+            May::PassBy => !changes && access & LIST == 0,
+            May::No => false,
+        }
+    };
+    if !ok {
+        log(pid, app, if changes { 2 } else { 1 } + if monitor { 10 } else { 0 }, access, Some(&i.Name));
+    }
+    FltReleaseFileNameInformation(n);
+    if ok || monitor { FLT_PREOP_SUCCESS_NO_CALLBACK } else { refuse(d) }
+}
+
+/// A short cut for "does it exist, how big is it": sent the long way, through open().
+unsafe extern "system" fn quick(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Ptr) -> i32 {
+    if app_of(FltGetRequestorProcessId(data) as usize).is_some() { FLT_PREOP_DISALLOW_FASTIO } else { FLT_PREOP_SUCCESS_NO_CALLBACK }
+}
+
+/// Moving or linking a file to a place the app may not write to.
+unsafe extern "system" fn change(data: *mut FLT_CALLBACK_DATA, _: Ptr, _: *mut Ptr) -> i32 {
+    let d = &mut *data;
+    let io = &*d.Iopb;
+    let s = io.Parameters.SetFile;
+    if !matches!(s.FileInformationClass, 10 | 11 | 65 | 72) || d.RequestorMode == 0 {
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+    }
+    let pid = FltGetRequestorProcessId(d);
+    let Some(app) = app_of(pid as usize) else { return FLT_PREOP_SUCCESS_NO_CALLBACK };
+    let r = &*s.InfoBuffer;
+    let mut n = null_mut();
+    let name = core::ptr::addr_of!(r.FileName) as *const u16;
+    if s.Length < size_of::<FILE_RENAME_INFORMATION>()
+        || FltGetDestinationFileNameInformation(io.TargetInstance, io.TargetFileObject, r.RootDirectory, name, r.FileNameLength, NORMALIZED, &mut n) < 0
+    {
+        log(pid, app, 3, 0, None);
+        return refuse(d);
+    }
+    let (rule, monitor) = may(app, Some(&(*n).Name));
+    let ok = matches!(rule, May::Yes);
+    if !ok {
+        log(pid, app, if monitor { 13 } else { 3 }, 0, Some(&(*n).Name));
+    }
+    FltReleaseFileNameInformation(n);
+    if ok || monitor { FLT_PREOP_SUCCESS_NO_CALLBACK } else { refuse(d) }
+}
+
+// ---------------------------------------------------------------- the log
+
+/// One refused access. The same in src/filter.rs.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Line {
+    time: i64,
+    pid: u32,
+    access: u32,
+    app: u16,
+    kind: u16, // 1 read, 2 change, 3 move; 10 more: monitor mode, so it was not refused
+    length: u16, // characters
+    more: u16,   // how often again
+    name: [u16; 320],
+}
+const LINES: usize = 512;
+static mut LOG_LOCK: usize = 0;
+static mut LOG: [Line; LINES] = [Line { time: 0, pid: 0, access: 0, app: 0, kind: 0, length: 0, more: 0, name: [0; 320] }; LINES];
+static mut WRITTEN: usize = 0;
+static mut READ_TO: usize = 0;
+static LOST: AtomicU32 = AtomicU32::new(0);
+
+unsafe fn log(pid: u32, app: u16, kind: u16, access: u32, name: Option<&UNICODE_STRING>) {
+    let (text, len) = name.map_or((core::ptr::null(), 0), |n| (n.Buffer, (n.Length as usize / 2).min(320)));
+    FltAcquirePushLockExclusive(addr_of_mut!(LOG_LOCK));
+    let log = &mut *addr_of_mut!(LOG);
+    let same = |l: &Line| l.pid == pid && l.kind == kind && l.length as usize == len && (0..len).all(|i| *text.add(i) == l.name[i % 320]);
+    // the same again, a moment ago
+    let from = WRITTEN.saturating_sub(16).max(READ_TO);
+    if let Some(i) = (from..WRITTEN).find(|i| same(&log[i % LINES])) {
+        let l = &mut log[i % LINES];
+        l.more = l.more.saturating_add(1);
+    } else if WRITTEN - READ_TO >= LINES {
+        LOST.fetch_add(1, Relaxed);
+    } else {
+        let l = &mut log[WRITTEN % LINES];
+        KeQuerySystemTimePrecise(&mut l.time);
+        (l.pid, l.access, l.app, l.kind, l.length, l.more) = (pid, access, app, kind, len as u16, 0);
+        for i in 0..len {
+            l.name[i % 320] = *text.add(i);
+        }
+        WRITTEN += 1;
+    }
+    FltReleasePushLock(addr_of_mut!(LOG_LOCK));
+}
+
+unsafe fn read_log(out: *mut u8, size: usize, done: *mut u32) -> NTSTATUS {
+    let room = (size / size_of::<Line>()).min(64);
+    if room == 0 {
+        return INVALID_PARAMETER;
+    }
+    let copy = ExAllocatePool2(POOL_FLAG_PAGED, room * size_of::<Line>(), TAG) as *mut Line;
+    if copy.is_null() {
+        return NO_RESOURCES;
+    }
+    let mut n = 0;
+    FltAcquirePushLockExclusive(addr_of_mut!(LOG_LOCK));
+    while n < room && READ_TO < WRITTEN {
+        *copy.add(n) = (*addr_of_mut!(LOG))[READ_TO % LINES];
+        READ_TO += 1;
+        n += 1;
+    }
+    FltReleasePushLock(addr_of_mut!(LOG_LOCK));
+    let s = pcb_copy(out, copy.cast(), n * size_of::<Line>(), 0);
+    ExFreePoolWithTag(copy.cast(), TAG);
+    *done = (n * size_of::<Line>()) as u32;
+    s
+}
+
+// ---------------------------------------------------------------- talking to pcbash-service
+
+unsafe extern "system" fn connect(client: Ptr, _: Ptr, _: Ptr, _: u32, cookie: *mut Ptr) -> NTSTATUS {
+    *cookie = client;
+    SUCCESS
+}
+
+unsafe extern "system" fn disconnect(client: Ptr) {
+    let mut c = client;
+    FltCloseClientPort(FILTER, &mut c);
+}
+
+unsafe extern "system" fn message(_: Ptr, from: *const u8, size: u32, out: *mut u8, room: u32, done: *mut u32) -> NTSTATUS {
+    *done = 0;
+    let mut what = [0u8; 4];
+    if from.is_null() || size < 4 {
+        return INVALID_PARAMETER;
+    }
+    let s = pcb_copy(what.as_mut_ptr(), from, 4, 1);
+    if s < 0 {
+        return s;
+    }
+    match u32::from_le_bytes(what) {
+        1 => set_rules(from.add(4), size as usize - 4),
+        2 if !out.is_null() => read_log(out, room as usize, done),
+        3 if !out.is_null() && room >= 12 => {
+            let fenced = FENCED.iter().filter(|e| e.load(Relaxed) != 0).count() as u32;
+            let v = [RULES_COUNT.load(Relaxed), fenced, LOST.load(Relaxed)];
+            *done = 12;
+            pcb_copy(out, v.as_ptr().cast(), 12, 0)
+        }
+        4 if size >= 12 => {
+            let mut v = [0u32; 2];
+            let s = pcb_copy(v.as_mut_ptr().cast(), from.add(4), 8, 1);
+            if s < 0 {
+                return s;
+            }
+            let (pid, app) = (v[0] as usize, v[1]);
+            if pid == 0 || app == 0 || app > 0xFFFF {
+                return INVALID_PARAMETER;
+            }
+            forget(pid);
+            if fence(pid, app as u16) { SUCCESS } else { NO_RESOURCES }
+        }
+        _ => INVALID_PARAMETER,
+    }
+}
+
+// ---------------------------------------------------------------- start and stop
+
+struct Ops([FLT_OPERATION_REGISTRATION; 4]);
+unsafe impl Sync for Ops {}
+const fn op(major: u8, pre: Option<PreOp>) -> FLT_OPERATION_REGISTRATION {
+    FLT_OPERATION_REGISTRATION { MajorFunction: major, Flags: 0, PreOperation: pre, PostOperation: null_mut(), Reserved1: null_mut() }
+}
+static OPS: Ops = Ops([op(IRP_MJ_CREATE, Some(open)), op(IRP_MJ_NETWORK_QUERY_OPEN, Some(quick)), op(IRP_MJ_SET_INFORMATION, Some(change)), op(IRP_MJ_OPERATION_END, None)]);
+
+unsafe extern "system" fn unload(_: u32) -> NTSTATUS {
+    FltCloseCommunicationPort(PORT);
+    PsSetCreateProcessNotifyRoutineEx(process, 1);
+    FltUnregisterFilter(FILTER);
+    set_rules(null_mut(), 0);
+    SUCCESS
+}
+
+static NAME: [u16; 7] = chars(b"\\pcbash");
+
+/// # Safety
+/// Called by Windows when the driver is loaded.
+#[no_mangle]
+pub unsafe extern "system" fn DriverEntry(driver: Ptr, _: Ptr) -> NTSTATUS {
+    FltInitializePushLock(addr_of_mut!(RULES_LOCK));
+    FltInitializePushLock(addr_of_mut!(LOG_LOCK));
+    let mut r: FLT_REGISTRATION = zeroed();
+    r.Size = size_of::<FLT_REGISTRATION>() as u16;
+    r.Version = FLT_REGISTRATION_VERSION;
+    r.OperationRegistration = OPS.0.as_ptr();
+    r.FilterUnloadCallback = Some(unload);
+    let mut s = FltRegisterFilter(driver, &r, addr_of_mut!(FILTER));
+    if s < 0 {
+        return s;
+    }
+    let mut sd = null_mut();
+    s = FltBuildDefaultSecurityDescriptor(&mut sd, FLT_PORT_ALL_ACCESS); // the system and administrators
+    if s >= 0 {
+        let name = UNICODE_STRING { Length: 14, MaximumLength: 14, Buffer: NAME.as_ptr() };
+        let a = OBJECT_ATTRIBUTES {
+            Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
+            RootDirectory: null_mut(),
+            ObjectName: &name,
+            Attributes: OBJ_KERNEL_HANDLE | OBJ_CASE_INSENSITIVE,
+            SecurityDescriptor: sd,
+            SecurityQualityOfService: null_mut(),
+        };
+        s = FltCreateCommunicationPort(FILTER, addr_of_mut!(PORT), &a, null_mut(), connect, disconnect, message, 4);
+        FltFreeSecurityDescriptor(sd);
+    }
+    if s >= 0 {
+        s = PsSetCreateProcessNotifyRoutineEx(process, 0);
+        if s >= 0 {
+            s = FltStartFiltering(FILTER);
+            if s < 0 {
+                PsSetCreateProcessNotifyRoutineEx(process, 1);
+            }
+        }
+        if s < 0 {
+            FltCloseCommunicationPort(PORT);
+        }
+    }
+    if s < 0 {
+        FltUnregisterFilter(FILTER);
+    }
+    s
+}

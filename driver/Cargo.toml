@@ -1,0 +1,22 @@
+# The file filter (pcbash.sys). build.ps1 builds it; cargo alone makes only the library part.
+[package]
+name = "pcbash-filter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "pcbash_filter"
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[profile.dev]
+panic = "abort"
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[workspace]
