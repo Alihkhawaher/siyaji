@@ -29,7 +29,7 @@ fn main() {
     std::fs::write(Path::new(&std::env::var("OUT_DIR").unwrap()).join("files.rs"), t).unwrap();
 
     let mut r = winresource::WindowsResource::new();
-    r.set("ProductName", "Siyaji").set("FileDescription", "Siyaji setup").set("CompanyName", "Technlov");
+    r.set("ProductName", "Siyaji").set("FileDescription", "Siyaji setup").set("CompanyName", "Siyaji contributors");
     let icon = root.join("design/icon.ico");
     println!("cargo:rerun-if-changed={}", icon.display());
     if icon.is_file() {

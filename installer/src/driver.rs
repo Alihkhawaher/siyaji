@@ -103,7 +103,7 @@ mod tests {
     fn only_what_windows_will_load() {
         let ms = "Microsoft Windows Hardware Compatibility Publisher";
         for (signed, trusted, who, test, ok) in [(true, true, ms, false, true), (true, false, "pcbash test only", true, true), (true, false, "pcbash test only", false, false),
-            (true, true, "Technlov", false, false), (false, false, "", true, false), (false, false, "", false, false), (true, false, ms, false, false)] {
+            (true, true, "Some Company", false, false), (false, false, "", true, false), (false, false, "", false, false), (true, false, ms, false, false)] {
             assert_eq!(decide(signed, trusted, who, test).is_ok(), ok, "{signed} {trusted} {who} {test}");
         }
     }

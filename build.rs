@@ -3,7 +3,7 @@ fn main() {
         return;
     }
     let mut r = winresource::WindowsResource::new();
-    r.set("ProductName", "Siyaji").set("FileDescription", "Siyaji").set("CompanyName", "Technlov");
+    r.set("ProductName", "Siyaji").set("FileDescription", "Siyaji").set("CompanyName", "Siyaji contributors");
     // Only said when it is there: Cargo builds everything again each time for a file that is missing. Without these lines it looks at all files
     // of the project, so it also notices when the icon comes.
     if std::path::Path::new("design/icon.ico").is_file() {

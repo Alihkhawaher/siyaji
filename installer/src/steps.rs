@@ -77,7 +77,7 @@ fn go() -> Res<String> {
         sys::set(SIGN_IN, "pcbash", Val::Text(&format!("\"{}\" --tray", path(SETTINGS))))?;
     }
     let remove = format!("\"{}\" uninstall", path(SETUP));
-    for (k, v) in [("DisplayName", "Siyaji"), ("DisplayVersion", env!("CARGO_PKG_VERSION")), ("Publisher", "Technlov"), ("InstallLocation", &dir.to_string_lossy()),
+    for (k, v) in [("DisplayName", "Siyaji"), ("DisplayVersion", env!("CARGO_PKG_VERSION")), ("Publisher", "Siyaji contributors"), ("InstallLocation", &dir.to_string_lossy()),
         ("DisplayIcon", &path("pcbash-service.exe")), ("UninstallString", &remove), ("QuietUninstallString", &format!("{remove} --quiet"))] {
         sys::set(LIST, k, Val::Text(v))?;
     }
