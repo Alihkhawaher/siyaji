@@ -84,9 +84,9 @@
       <li><h3>Monitor mode</h3><p>Refuses nothing and writes down what the app asks for. Then you choose.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Log</h3><p>Every refusal: when, which program, which file. It never leaves your PC.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. It also counts for every program that the app starts.</p><span class="badge ok">Works in tests</span></li>
-      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">First version, not released</span></li>
-      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge soon">First version, not released</span></li>
-      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge soon">First version, not released</span></li>
+      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">First version, in the beta</span></li>
+      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge soon">First version, in the beta</span></li>
+      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge soon">First version, in the beta</span></li>
     </ul>
     <div class="promise">
       <h3>What it will never do</h3>
@@ -107,9 +107,9 @@
       <div><h3>How it went</h3><ul class="plainlist">
         <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong.</li>
         <li><b>The network list:</b> 30 checks with the real driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. Now none does.</li>
-        <li><b>The guide for beta testers:</b> 19 checks, and once by hand, 0 wrong.</li>
+        <li><b>The guide for beta testers:</b> 19 checks, and with 0.1.1 once by hand, 0 wrong.</li>
         <li><b>The setup without test mode:</b> 58 checks, 0 wrong.</li>
-        <li>Windows did not crash. The tests found three faults, and all three are fixed.</li>
+        <li>Windows did not crash. The tests found five faults, and all five are fixed.</li>
       </ul></div>
       <div><h3>Still to be tested</h3><ul class="plainlist">
         <li>Claude and Codex signed in and at work on a project.</li>
@@ -124,13 +124,16 @@
       <table>
         <thead><tr><th>Asked for</th><th>Likely harmless reason (our guess)</th></tr></thead>
         <tbody>
-          <tr><td>Data folders of Chrome, Edge and two other browsers</td><td>looking for its own browser extension</td></tr>
-          <tr><td><code>.ssh</code>, <code>.gnupg</code>, start files of command shells</td><td>its SSH and terminal features</td></tr>
-          <tr><td>Documents, Desktop, Downloads</td><td>a check of the usual folders</td></tr>
+          <tr><td>Data folders of Chrome, Edge, Island and Prisma Access Browser</td><td>looking for its own browser extension</td></tr>
+          <tr><td><code>.ssh</code>, <code>.gnupg</code>, eight start files of command shells</td><td>its SSH and terminal features</td></tr>
+          <tr><td>The settings of Claude Code</td><td>it works together with Claude Code</td></tr>
+          <tr><td>Documents, Desktop, Downloads, and your own folder itself</td><td>a check of the usual folders</td></tr>
           <tr><td>The list of everything on <code>C:\</code></td><td>finding the way to its own folders</td></tr>
         </tbody>
       </table>
       <p><b>This is not proof of spying.</b> The log shows what an app asked to open, not that it read or sent anything. The app opened without all of it.</p>
+      <h3>Where it connected</h3>
+      <p>To Anthropic's own addresses, to hCaptcha (a check that you are a person) and to one site on Cloudflare's network that we could not name. With a list of only <code>claude.ai</code> and <code>api.anthropic.com</code>, hCaptcha was refused and Claude still opened its window. Signing in was not tried.</p>
       <p class="small">1 January 2027, Claude Desktop 20.10192.1, a Windows 11 virtual machine with made-up files, not signed in. Codex from the Microsoft Store also opens in monitor mode. With everything else closed it is not tested yet.</p>
     </div>
   </section>

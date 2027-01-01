@@ -89,14 +89,15 @@ you hand them over, whatever its maker intends and whatever the next update does
 | The filter alone | 28 tries to reach a closed file or use an open folder, each without rules, with rules, in monitor mode and after removal | 0 wrong |
 | All parts together | 29 checks with the real driver in a Windows 11 virtual machine | 0 wrong |
 | The network list | 30 checks with the real driver: programs that the app starts, IPv6, UDP, open connections, and the driver taken out and put back while programs connect | 0 wrong |
-| The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and once by hand with the mouse | 0 wrong |
+| The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and with 0.1.1 once by hand with the mouse | 0 wrong |
 | The same setup file without test mode | 58 checks in Windows Sandbox (Windows 10) | 0 wrong |
-| The code | 109 automatic tests | all pass |
+| The code | 110 automatic tests | all pass |
 
 Windows did not crash in any of these tests. The program that runs the virtual machine stopped once by itself, before the driver was installed.
 
 **What the tests found, and what is fixed now:** the uninstaller said that it was done while the driver was still running; the setup left no entry in the
-Start menu; and the window could give a new app a number that the service refuses.
+Start menu; the window could give a new app a number that the service refuses; a program that an app starts could connect before its list
+counted; and without the driver, an app's own program could slip past its list for a moment.
 
 ### In pictures
 
@@ -153,15 +154,31 @@ which one it was. If the service is ended, the list stays in force.
 | Opens in monitor mode | yes | yes, the version from the Microsoft Store |
 | Opens with everything else closed | yes | not tested yet |
 | It may open | its own folders, its temporary files, Windows, Program Files | |
+| Opens with a network list | yes, with only `claude.ai` and `api.anthropic.com` | not tested yet |
 
-**What Claude asked for and did not get**, in its first 30 seconds:
+**What Claude asked for and did not get.** Its first 30 seconds, nobody signed in, tested again on 1 January 2027:
 
-| Asked for | Likely harmless reason (our guess) |
+| Files and folders | Likely harmless reason (our guess) |
 |---|---|
-| Data folders of Chrome, Edge and two other browsers | looking for its own browser extension |
-| `.ssh`, `.gnupg`, start files of command shells | its SSH and terminal features |
-| Documents, Desktop, Downloads | a check of the usual folders |
+| Data folders of Chrome, Edge, Island and Prisma Access Browser | looking for its own browser extension |
+| `.ssh`, `.gnupg`, eight start files of command shells | its SSH and terminal features |
+| `.claude\settings.json`, the settings of Claude Code | it works together with Claude Code |
+| Documents, Desktop, Downloads, and your own folder itself | a check of the usual folders |
 | The list of everything on `C:\` | finding the way to its own folders |
+| Folders of Apple's Xcode, which can't exist on Windows | the same code also runs on Macs |
+
+Not in the table: Windows' own lists, such as recent files, and Claude's own folder `Claude-3p`, which our rules had left out.
+
+**Where it connected** in the same 30 seconds:
+
+| Address | Whose it is | With a list of `claude.ai` and `api.anthropic.com` |
+|---|---|---|
+| `160.79.104.10`, `2607:6bc0::10` | Anthropic. Both names on the list lead there | open |
+| `104.19.229.21`, `104.19.230.21` | hCaptcha, a check that you are a person, probably for the sign-in page | refused |
+| `104.18.12.205`, `104.18.13.205` | Cloudflare's network. We don't know the site behind it | not asked for in that run |
+
+With that list Claude still opened its window. Signing in was not tried; it may need hCaptcha. We can't say whether Claude asked for
+`s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)), because the name server of our test network blocks it.
 
 **This is not proof of spying.** The log shows what an app asked to open, not that it read or sent anything.
 
