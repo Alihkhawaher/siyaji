@@ -17,11 +17,15 @@ Tested so far with Claude.
 > [!WARNING]
 > **Early development, not usable yet.** The file filter works in a virtual machine. Don't install it on a PC you need.
 
+> [!IMPORTANT]
+> **Help wanted: people who can sign it.** Windows needs a signed driver, and this part depends on the community.
+> [Read what it involves](#help-wanted-signing-partners).
+
 > [!NOTE]
 > **It reduces the risk. It is not full protection.** See [Limits](#limits).
 
 **On this page:** [The problem](#the-problem) · [Protections](#protections) · [Test report: Claude and Codex](#test-report-claude-and-codex) ·
-[Test plan](#test-plan) · [How it works](#how-it-works) · [Limits](#limits) · [Install](#install) · [Build and test](#build-and-test) · [Sources](#sources)
+[Test plan](#test-plan) · [How it works](#how-it-works) · [Limits](#limits) · [Install](#install) · [Main rules](#main-rules) · [Signing partners](#help-wanted-signing-partners) · [Build and test](#build-and-test) · [Sources](#sources)
 
 ## The problem
 
@@ -224,11 +228,11 @@ An app may stop working when a file it needs is closed. The log shows which one.
 
 ## Install
 
-Not available yet. Windows loads a driver only with Microsoft's signature, and that needs a paid company certificate. There are two ways:
+Not available yet. Windows loads a driver only with Microsoft's signature, and that needs a registered company with a paid certificate. There are two ways:
 
 | Way | For whom |
 |---|---|
-| **A signed release** | Everyone, if the project gets such a certificate |
+| **A signed release** | Everyone, once the project has a [signing partner](#help-wanted-signing-partners) |
 | **Windows test mode** | People who know what it means |
 
 Before you think about test mode:
@@ -239,6 +243,64 @@ Before you think about test mode:
 - The *Developer Mode* switch in Windows' settings is something else and doesn't help here.
 
 A driver runs inside Windows. A mistake in it can crash the PC.
+
+## Main rules
+
+1. **The community comes first.** pcbash exists for the people who use it. Every decision is made for their benefit.
+2. **No company or organisation has a say in it.** None can take the project down, lock it or decide what changes, whether it helps or not.
+   Like everyone else, it can suggest something in an issue.
+3. **Help is given without expecting anything in return:** no ownership, no influence, no special version and no advertising.
+
+The [GPL-3.0](LICENSE) supports this: anyone may use, copy and continue the code, and whoever passes on a changed version must share its
+source under the same licence.
+
+## Help wanted: signing partners
+
+pcbash is open source and supported by its community. The code is here for everyone. What's missing are partners who **sign the filter and
+the programs in their own name and take responsibility for what they sign**. The [main rules](#main-rules) apply: you help the community, and expect nothing in return.
+
+**We are not asking for money.** The project takes no donations. The partner pays any costs, such as the certificate, directly to the
+company that charges them. Nothing goes through the project.
+
+**Who can do it:** anyone who meets Microsoft's rules; we add none of our own. In practice that means a company, foundation or other
+registered organisation, because Microsoft asks for
+[company details, an EV code signing certificate and someone who may sign agreements](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/hardware-program-register).
+A security company, a privacy organisation or a university would fit well, and so would a foundation that looks after open source projects
+for the long term (a "steward"). If you already sign Windows drivers, most of this is in place.
+
+| Each signing partner | The project |
+|---|---|
+| Registers with Microsoft and [asks for the filter's number](https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/minifilter-altitude-request) (its "altitude") | Writes the code and keeps it public |
+| Reviews the code and builds it from the public source | Fixes what the review and the tests find |
+| Puts the driver through Microsoft's tests and submits it | Supplies the tests and answers questions |
+| Signs the driver, the programs and the installer | Writes the release notes and the documentation |
+| Is the publisher Windows shows, and decides about its own signature, nothing else | Decides what pcbash does, and says openly who signs it |
+
+**Nobody may hold up a fix.** When a new problem appears, users need the repair, not a waiting line. So:
+- **Anyone who can sign it may sign it.** There is no limit, no chosen partner and no exclusive right. Each can sign any release alone, so if
+  one is late, stops or is put under pressure, others go on.
+- **The more independent, the better:** different countries, different owners, companies and foundations, large and small. Then no single
+  influence from above reaches them all.
+- **You don't need our permission.** The licence already gives you the right. We link to every signed release that matches the public source.
+- **A partner answers a fix within 7 days:** it signs, or it says in public what is wrong with the code. "We would rather have it work
+  differently" is not a reason.
+- **Only the driver waits for a partner.** It stays small and seldom changes. Fixes in the programs, rules and lists come out without one. At
+  worst, Windows shows a warning about an unknown publisher, or on some PCs blocks the program until it is signed.
+- **No partner is built in.** pcbash never checks which partner signed it.
+
+**What we promise**
+- You sign only what you built and checked yourself. You can refuse to sign a fault, and you can leave at any time.
+  The project and its code go on without you.
+- Your certificate and its password stay with you. We will never ask for them.
+- No secret terms. What we agree on is written in this repository.
+
+**Be aware:** a driver runs inside Windows, so a mistake can crash PCs, and your name is on it. The project is at an early stage and there is
+nothing to sign today. We ask now because registration, review and Microsoft's tests take time.
+
+**Interested?** [Open an issue](https://github.com/Alihkhawaher/pcbash/issues) with the title "Signing partner". Say who you are and whether you have signed Windows drivers
+before. Issues are public, so leave out private details.
+
+**No company?** You can still help: review the driver, test it in a virtual machine, or tell an organisation that might fit.
 
 ## Build and test
 
@@ -286,7 +348,7 @@ Windows structure the driver uses with Microsoft's own headers.
 - [awfulaitools.com](https://awfulaitools.com): what the terminal tools still send after opting out
 - [GDPR Art. 5](https://gdpr-info.eu/art-5-gdpr/): collect only what is necessary
 - [EDPB Guidelines 2/2023](https://www.edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf): when software reads information from your device
-- Microsoft: [driver signing](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs), [test mode](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/the-testsigning-boot-configuration-option), [Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode)
+- Microsoft: [driver signing](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs), [kinds of driver signature](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings), [test mode](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/the-testsigning-boot-configuration-option), [Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode)
 
 </details>
 
