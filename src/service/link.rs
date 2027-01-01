@@ -13,6 +13,8 @@ type Query = unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_voi
 type Load = unsafe extern "system" fn(*mut c_void, *const u16, u32) -> i32;
 type GetPath = unsafe extern "system" fn(*mut c_void, *mut u16, i32, *mut c_void, u32) -> i32;
 type GetText = unsafe extern "system" fn(*mut c_void, *mut u16, i32) -> i32;
+type SetText = unsafe extern "system" fn(*mut c_void, *const u16) -> i32;
+type Save = unsafe extern "system" fn(*mut c_void, *const u16, i32) -> i32;
 
 const fn com(a: u32) -> GUID {
     GUID { data1: a, data2: 0, data3: 0, data4: [0xC0, 0, 0, 0, 0, 0, 0, 0x46] }
@@ -56,6 +58,26 @@ pub fn target(lnk: &str) -> Res<(String, Vec<String>)> {
             std::mem::transmute::<*const c_void, Call1>(f(o, 2))(o);
         }
         r
+    }
+}
+
+/// Makes a shortcut to a program, for example in the Start menu.
+pub fn make(lnk: &str, program: &str, about: &str) -> Res<()> {
+    let failed = || format!("{lnk}: Windows could not make the shortcut");
+    unsafe {
+        CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED as u32);
+        let (mut link, mut file) = (null_mut(), null_mut());
+        if CoCreateInstance(&com(0x0002_1401), null_mut(), CLSCTX_INPROC_SERVER, &com(0x0002_14F9), &mut link) < 0 {
+            return Err(failed());
+        }
+        let set = |n: usize, t: &str| std::mem::transmute::<*const c_void, SetText>(f(link, n))(link, wide(t).as_ptr()) >= 0;
+        // SetPath, SetDescription, then IPersistFile::Save
+        let ok = set(20, program) && set(7, about) && std::mem::transmute::<*const c_void, Query>(f(link, 0))(link, &com(0x0000_010B), &mut file) >= 0
+            && std::mem::transmute::<*const c_void, Save>(f(file, 6))(file, wide(lnk).as_ptr(), 1) >= 0;
+        for o in [file, link].into_iter().filter(|o| !o.is_null()) {
+            std::mem::transmute::<*const c_void, Call1>(f(o, 2))(o);
+        }
+        if ok { Ok(()) } else { Err(failed()) }
     }
 }
 
@@ -103,5 +125,16 @@ mod tests {
         assert!(p.to_lowercase().ends_with("\\system32\\cmd.exe"), "{p}");
         assert_eq!(a, ["/k", "a b", "c"]);
         assert!(target("C:\\no-such.lnk").is_err());
+    }
+
+    #[test]
+    fn a_shortcut_that_is_made_leads_to_its_program() {
+        let l = std::env::temp_dir().join(format!("pcbash made {}.lnk", std::process::id()));
+        let l = l.to_str().unwrap();
+        make(l, "C:\\Windows\\System32\\cmd.exe", "made-up").unwrap();
+        let (p, a) = target(l).unwrap();
+        std::fs::remove_file(l).unwrap();
+        assert!(p.to_lowercase() == "c:\\windows\\system32\\cmd.exe" && a.is_empty(), "{p} {a:?}");
+        assert!(make("C:\\no-such-folder\\x.lnk", "C:\\Windows\\System32\\cmd.exe", "").is_err());
     }
 }

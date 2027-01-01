@@ -3,7 +3,7 @@ use crate::sys::{self, New, Val};
 use crate::driver;
 use pcbash::filter::Res;
 use pcbash::protocol::{Client, Request, Status, PIPE};
-use pcbash::service::host::SERVICE;
+use pcbash::service::{host::SERVICE, link};
 use std::path::{Path, PathBuf};
 use windows_sys::Win32::System::Services::{SERVICE_AUTO_START, SERVICE_WIN32_OWN_PROCESS};
 
@@ -44,6 +44,19 @@ pub fn install() -> Res<String> {
     })
 }
 
+/// Siyaji in everybody's Start menu.
+fn start_menu() -> PathBuf {
+    from_windows("ProgramData", "C:\\ProgramData").join("Microsoft\\Windows\\Start Menu\\Programs\\Siyaji.lnk")
+}
+
+/// After the setup, for the person in front of it: Explorer opens the window, so that it doesn't get the setup's administrator rights. It
+/// starts the icon next to the clock too.
+pub fn open_window() {
+    if start_menu().is_file() {
+        let _ = std::process::Command::new(from_windows("SystemRoot", "C:\\Windows").join("explorer.exe")).arg(start_menu()).spawn();
+    }
+}
+
 fn go() -> Res<String> {
     let (dir, data) = (programs(), data());
     if data.exists() && !sys::is_ours(&data) {
@@ -75,6 +88,7 @@ fn go() -> Res<String> {
     }
     if PROGRAMS.iter().any(|p| p.0 == SETTINGS) {
         sys::set(SIGN_IN, "pcbash", Val::Text(&format!("\"{}\" --tray", path(SETTINGS))))?;
+        link::make(&start_menu().to_string_lossy(), &path(SETTINGS), "What your apps may open")?;
     }
     let remove = format!("\"{}\" uninstall", path(SETUP));
     for (k, v) in [("DisplayName", "Siyaji"), ("DisplayVersion", env!("CARGO_PKG_VERSION")), ("Publisher", "Siyaji contributors"), ("InstallLocation", &dir.to_string_lossy()),
@@ -109,6 +123,7 @@ pub fn uninstall(with_data: bool) -> Res<String> {
         step(sys::unset(m));
     }
     step(sys::unset_value(SIGN_IN, "pcbash"));
+    step(sys::remove(&start_menu()));
     sys::end_all(&dir.join(SETTINGS));
     sys::tell_explorer();
     step(sys::stop(SERVICE));

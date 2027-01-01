@@ -33,6 +33,9 @@ fn main() {
         }
     }
     let r = if what == "install" { steps::install() } else { uninstall(quiet, data) };
+    if what == "install" && !quiet && r.is_ok() {
+        end_then(r, steps::open_window);
+    }
     end(quiet, r);
 }
 
@@ -47,6 +50,15 @@ fn uninstall(quiet: bool, mut data: bool) -> Res<String> {
         }
     }
     steps::uninstall(data)
+}
+
+/// Says how it went in a window, and does one thing when that is closed.
+fn end_then(r: Res<String>, then: fn()) -> ! {
+    if let Ok(t) = &r {
+        sys::ask(&format!("{t}\n\nYou find Siyaji in the Start menu."), MB_ICONINFORMATION);
+    }
+    then();
+    std::process::exit(0);
 }
 
 fn end(quiet: bool, r: Res<String>) {

@@ -295,14 +295,14 @@ switched on test mode, run the setup again.
 **5. See it work.** In Terminal:
 
 ```
-mkdir C:\SiyajiTest
+mkdir C:\SiyajiTest, C:\SiyajiSecret
 copy C:\Windows\System32\cmd.exe C:\SiyajiTest\test.exe
-echo made-up > C:\SiyajiTest-secret.txt
+echo made-up > C:\SiyajiSecret\note.txt
 ```
 
-- Open Siyaji, add the app `C:\SiyajiTest\test.exe`, then start it and type `type C:\SiyajiTest-secret.txt`. It must say "Access is denied."
+- Open Siyaji, add the app `C:\SiyajiTest\test.exe`, then start it and type `type C:\SiyajiSecret\note.txt`. It must say "Access is denied."
 - The same command in a normal Terminal must show `made-up`.
-- Siyaji's log must show the refused file.
+- Siyaji's log must show that `C:\SiyajiSecret` was refused. (Windows looks into the folder before it opens the file.)
 
 **6. Try it with your own apps**, and [tell us](https://github.com/Alihkhawaher/siyaji/issues) what happened: the app, your Windows version, what you did, and
 what you expected. Good news helps too. The log has names of your files in it, so look through it before you send any of it.

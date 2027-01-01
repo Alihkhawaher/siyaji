@@ -290,16 +290,16 @@ bcdedit /set testsigning on
 <div dir="ltr">
 
 ```
-mkdir C:\SiyajiTest
+mkdir C:\SiyajiTest, C:\SiyajiSecret
 copy C:\Windows\System32\cmd.exe C:\SiyajiTest\test.exe
-echo made-up > C:\SiyajiTest-secret.txt
+echo made-up > C:\SiyajiSecret\note.txt
 ```
 
 </div>
 
-- افتح Siyaji وأضف التطبيق ⁦`C:\SiyajiTest\test.exe`⁩، ثم شغّله واكتب ⁦`type C:\SiyajiTest-secret.txt`⁩. يجب أن يقول: "Access is denied."
+- افتح Siyaji وأضف التطبيق ⁦`C:\SiyajiTest\test.exe`⁩، ثم شغّله واكتب ⁦`type C:\SiyajiSecret\note.txt`⁩. يجب أن يقول: "Access is denied."
 - الأمر نفسه في Terminal العادي يجب أن يعرض ⁦`made-up`⁩.
-- يجب أن يظهر الملف المرفوض في سجل Siyaji.
+- يجب أن يبيّن سجل Siyaji أن ⁦`C:\SiyajiSecret`⁩ رُفض. (ينظر ويندوز في المجلد قبل أن يفتح الملف.)
 
 **6. جرّبه مع تطبيقاتك**، و[أخبرنا](https://github.com/Alihkhawaher/siyaji/issues) بما حدث: التطبيق، وإصدار ويندوز، وما فعلته، وما توقعته. والأخبار الجيدة تفيدنا أيضًا. يحتوي السجل على أسماء ملفاتك، فراجعه قبل أن ترسل أي جزء منه.
 
