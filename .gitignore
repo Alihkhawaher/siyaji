@@ -3,3 +3,4 @@
 /dist
 /.wdk
 /driver/target
+/.claude
