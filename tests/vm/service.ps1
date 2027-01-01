@@ -49,7 +49,10 @@ Check 'it runs, with the app''s folders only' ($r.ok -and -not (Get-Content "$b\
 $r = Run "$dir\pcbash-sandbox.exe" "--quiet `"$b\tool\tool.exe`" /k `"type note.txt & type $b\secret\note.txt & echo x > $b\tool\new.txt`""; Start-Sleep 3
 Check 'it starts' ($r.Code -eq 0 -and (Get-Process tool -ErrorAction SilentlyContinue)) "$($r.Out) $($r.Err)"
 Check 'it can''t write beside itself' (-not (Test-Path "$b\tool\new.txt"))
-$f = (Ask @{ do = 'log'; since = 0; max = 5000 }).lines | Where-Object { $_.name -like 'tool.exe*' }
+# a busy PC needs longer than three seconds for it: wait for the refusal itself, and say how long it took
+$w = [Diagnostics.Stopwatch]::StartNew()
+do { $f = (Ask @{ do = 'log'; since = 0; max = 5000 }).lines | Where-Object { $_.name -like 'tool.exe*' }; if ($f.path -like "$b\secret*") { break }; Start-Sleep -Milliseconds 300 } while ($w.Elapsed.TotalSeconds -lt 25)
+"its refusal was in the log $([Math]::Round($w.Elapsed.TotalSeconds, 1)) s after the first look"
 Check 'the secret was refused, its own folder was not' (($f.path -like "$b\secret*") -and -not ($f | Where-Object { $_.path -eq "$b\tool\note.txt" })) ($f | ForEach-Object { "$($_.what) $($_.path)" })
 Check 'the program itself is otherwise free: no rule stays for it' ((cmd /c "`"$b\tool\tool.exe`" /c type $b\secret\note.txt") -match 'made-up')
 Get-Process tool -ErrorAction SilentlyContinue | Stop-Process -Force

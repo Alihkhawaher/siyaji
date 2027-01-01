@@ -61,7 +61,8 @@ you hand them over, whatever its maker intends and whatever the next update does
 | **Monitor mode** | Refuses nothing and writes down what the app asks for, so you can choose | works in tests |
 | **Log** | Every refusal, kept on your PC | works in tests |
 | **Network filter** | A list of allowed addresses per app, for example only OpenAI for Codex. It counts for every program that the app starts, from its first moment | works in tests |
-| **Resolver check** | Finds addresses that look like the maker's but lead to another company ([example](#example-an-address-that-leads-somewhere-else)) | first version |
+| **What it asks about your PC** | For example the PC's own number, the network cards, the installed programs or the antivirus. You choose the region whose rules count; where they ask for consent, it is off until you give it. Siyaji refuses openly and tells you. New in 0.1.3 | first version |
+| **Resolver check** | Finds addresses that look like the maker's but lead to another company ([example](#example-an-address-that-leads-somewhere-else)). Only for an app with a network list or network monitoring, and only when the name is known | first version |
 | **Settings program** | Add apps, choose folders, read the log | first version |
 | **"Worth a look"** | Marks unusual requests in the log. A hint, not proof | first version |
 | **Notifications** | Only if you want them, per app | first version |
@@ -69,18 +70,20 @@ you hand them over, whatever its maker intends and whatever the next update does
 | **`pcbash` command** | The agent's way to your projects, outside the fence | first version |
 | **Installer** | Installs and removes everything | first version |
 
-"First version" means: it is joined with the other parts and passed its tests in a virtual machine or in Windows Sandbox. Nothing is released yet.
+"First version" means: it is joined with the other parts and passed its tests in a virtual machine or in Windows Sandbox.
+All of it is in the [test version for beta testers](#for-beta-testers).
 
 **What it will never do:**
 
 - **Fake anything.** The app sees your real PC and is told "access denied".
 - **Change the apps**, their files or their network traffic.
-- **Get around a security check of your account.** Hardware details stay readable on purpose.
+- **Get around a security check of your account.** What Siyaji refuses, it refuses openly, never with a false answer. A check may then fail;
+  you can allow that kind of data for that app.
 - **Send anything anywhere.** Siyaji has no telemetry.
 
 ## Test report: Claude and Codex
 
-1 January 2027, in a Windows 11 virtual machine with made-up files. Nobody signed in to the apps.
+1 January 2027, in a Windows 11 virtual machine with made-up files. A person signed in to Codex; Claude was tested without.
 
 ### In short
 
@@ -89,15 +92,19 @@ you hand them over, whatever its maker intends and whatever the next update does
 | The filter alone | 28 tries to reach a closed file or use an open folder, each without rules, with rules, in monitor mode and after removal | 0 wrong |
 | All parts together | 29 checks with the real driver in a Windows 11 virtual machine | 0 wrong |
 | The network list | 30 checks with the real driver: programs that the app starts, IPv6, UDP, open connections, and the driver taken out and put back while programs connect | 0 wrong |
+| What an app asks about the PC | 43 checks with the real driver: every way of asking that Siyaji covers, each region, consent given and taken back | 0 wrong |
+| Windows' virus check behind the fence | Microsoft's own test words in a PowerShell, outside and under the rules of three regions | 4 tries, still refused each time |
 | The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and with 0.1.1 once by hand with the mouse | 0 wrong |
 | The same setup file without test mode | 58 checks in Windows Sandbox (Windows 10) | 0 wrong |
-| The code | 110 automatic tests | all pass |
+| The code | 149 automatic tests | all pass |
 
 Windows did not crash in any of these tests. The program that runs the virtual machine stopped once by itself, before the driver was installed.
 
 **What the tests found, and what is fixed now:** the uninstaller said that it was done while the driver was still running; the setup left no entry in the
 Start menu; the window could give a new app a number that the service refuses; a program that an app starts could connect before its list
-counted; and without the driver, an app's own program could slip past its list for a moment.
+counted; and without the driver, an app's own program could slip past its list for a moment. With everything closed, Codex from the Microsoft
+Store did not start, because Windows keeps some data about a Store app outside its folder; and Windows' virus check was missing in a PowerShell
+behind the fence.
 
 ### In pictures
 
@@ -152,8 +159,9 @@ which one it was. If the service is ended, the list stays in force.
 | | Claude Desktop 20.10192.1 | Codex desktop 26.1218.14179.0 |
 |---|---|---|
 | Opens in monitor mode | yes | yes, the version from the Microsoft Store |
-| Opens with everything else closed | yes | not tested yet |
-| It may open | its own folders, its temporary files, Windows, Program Files | |
+| Opens with everything else closed | yes, nobody signed in | yes, signed in, and its agent works in the allowed project |
+| It may open | its own folders, its temporary files, Windows, Program Files | the same, `.codex`, and one project |
+| Works while facts about the PC are refused | not tested yet | yes, with the rules of the EU and of Saudi Arabia, and no consent |
 | Opens with a network list | yes, with only `claude.ai` and `api.anthropic.com` | not tested yet |
 
 **What Claude asked for and did not get.** Its first 30 seconds, nobody signed in, tested again on 1 January 2027:
@@ -182,15 +190,41 @@ With that list Claude still opened its window. Signing in was not tried; it may 
 
 **This is not proof of spying.** The log shows what an app asked to open, not that it read or sent anything.
 
+### Codex with a person signed in
+
+What the **app** does by itself and what its **agent** does for a task are two things, so we count them apart. Codex desktop 26.1218.14179.0, made-up
+projects. "Asked for" means that it tried to open it.
+
+| The app, by itself | What it asked for |
+|---|---|
+| Right after the sign-in | Setting files and folders of two other AI tools, Claude Code and Cursor, also `.claude\projects`, where Claude Code keeps its chats |
+| Ten starts | Each time the open project's Git folder and setting files, two preference files of the Edge browser, and the names of personal folders. No code |
+| A project open, no message | The Git folder, and setting files of Codex, Claude Code and Cursor in that project. Not the code, not `.env`, not the notes |
+| Three other projects beside it, made to look confidential | Nothing |
+| Facts about the PC, in about an hour | The PC's own number (MachineGuid), a number for Microsoft's statistics, the install date, the maker and model, whether a company manages the PC, and the network cards. A fresh Edge asks for nearly the same |
+| After its window was closed | 10 to 15 of its programs went on running |
+
+| The agent, when asked | What it opened in the project |
+|---|---|
+| "Change one price" | The one file with the prices |
+| "Check my project", then "fix them" | The page, the readme, and the code files. Not `.env`, not the file that Git leaves out |
+
+Outside the project the agent opened no keys, no documents and no second project.
+
+**With everything else closed** and facts about the PC refused, Codex started, opened the project, and its agent ran the project's tests and worked on its code.
+Asked to list the files of a second project, the agent answered that Windows denied access. Refused were, among others, the other project, the folder with all projects, the Edge files, the personal folders, Git's settings of the user, and, under the
+rules of the EU, the PC's own number, the maker and model, Microsoft's statistics number and the network cards.
+
 ### Still to be tested
 
 | What | Why it matters |
 |---|---|
-| Claude and Codex **signed in** and at work on a project | Only then do they do all they can do. Next in the [test plan](#test-plan) |
-| Codex with everything else closed | So far it was only opened in monitor mode |
+| Claude **signed in** and at work on a project | Only then does it do all it can do. Next in the [test plan](#test-plan) |
+| Claude while facts about the PC are refused | It may ask for other facts than Codex |
+| Codex with a network list | So far its connections were only written down |
 | **Windows 10** with the driver | The setup and the window are tested there, the driver is not |
 | Real PCs, other security programs, and "Memory integrity" switched on | So far only virtual machines |
-| A week of normal work, and speed | Short tests don't show slow leaks or a slower PC |
+| A week of normal work | Short tests don't show slow leaks or a slower PC |
 | A review by a person who knows Windows drivers | Three AI models reviewed the driver. The faults that were confirmed are fixed or listed under [Limits](#limits) |
 
 You can help with most of these: [for beta testers](#for-beta-testers).
@@ -203,10 +237,10 @@ a real PC.
 | Stage | What | State |
 |---|---|---|
 | **1a** | The filter alone: 28 tries by a test program | done |
-| **1b** | Claude and Codex start behind the filter, nobody signed in | Claude done. Codex: monitor mode done, everything closed still to come |
+| **1b** | Claude and Codex start behind the filter, nobody signed in | done. Codex with everything closed was tested signed in |
 | **1c** | All parts together: service, driver, network filter, settings, setup | done |
-| **2** | Both apps signed in, with a made-up project | being prepared |
-| **3** | Where the apps connect | first 30 seconds done, nobody signed in. Signed in: planned |
+| **2** | Both apps signed in, with a made-up project | Codex: steps 1 to 5 done. Claude: next |
+| **3** | Where the apps connect | Claude: first 30 seconds done, nobody signed in. Signed in: planned |
 | **4** | Windows 10, a week of normal work, and speed | planned |
 
 ### Stage 1: does the filter hold?
@@ -310,8 +344,14 @@ For the rest you decide, because many honest services use another company's serv
 - the other site shares its address with an allowed one. Windows' filter sees addresses, not names;
 - it puts data into the name that it looks up, or hands it to another program on your PC, such as a proxy or VPN program.
 
+**An app can still learn facts about your PC when**
+- it asks Windows' own query service (WMI), makes direct calls into Windows, or reads them in a web page inside the app. Siyaji covers the
+  registry, files and the programs that the app starts;
+- the rules of the region you chose allow that fact. These rules are our own reading of the law, not legal advice. You can refuse more.
+
 **Siyaji does not**
-- hide hardware details, account names, running programs or open ports;
+- give false answers. What it can't refuse, the app sees;
+- hide running programs or open ports;
 - see what an app sends to an address it is allowed to use;
 - keep back what an agent reads for a task: that goes to the AI's maker. Keep secrets out of its projects.
 
