@@ -42,14 +42,17 @@ An AI coding app has two parts:
 
 On Windows both run under your account. So the app can open everything that you can: documents, keys, other programs' data.
 
-In December 2026 two things became known:
+In December 2026 three things became known:
 
 - **Claude Desktop** had a hidden device check from 15 to 27 December. Anthropic calls it a fraud prevention test on fewer than 10% of Free,
   Pro, Max and Ultra accounts. It says the code was "broader than the test required", did not read chats or documents, and is removed.
+- **Claude** sent chat, project and artifact titles to Sift, an anti-fraud company, for two and a half years: from June 2024 to December 2026, on the
+  web and in Claude Desktop, and in Claude Code there during 2026. A title can contain your own words. Anthropic says this was unintentional, that
+  whole chats were not sent, and that Sift is deleting the data ([its notice](https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider)).
 - **The Codex desktop app** sent code changes to OpenAI, also with analytics switched off. Testers showed it on macOS and Linux. OpenAI
   reportedly called it a bug and switched it off.
 
-Experts disagree on whether that is "spyware". Siyaji doesn't need to settle it: an app should not be *able* to read your private files unless
+Experts disagree on whether the device check was "spyware". Siyaji doesn't need to settle it: an app should not be *able* to read your private files unless
 you hand them over, whatever its maker intends and whatever the next update does.
 
 ## Protections
