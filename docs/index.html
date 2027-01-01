@@ -85,13 +85,21 @@
 
   <section id="protections">
     <h2>Protections</h2>
+    <h3>Three layers</h3>
+    <ul class="cards three">
+      <li><h3>1. Your files</h3><p>What the app opens. It gets its own folders, Windows' folders and those you allow.</p><span class="badge ok">In the 0.1.2 beta</span></li>
+      <li><h3>2. Its connections</h3><p>Where it connects. Siyaji can write this down, or allow only the addresses on your list.</p><span class="badge ok">In the 0.1.2 beta</span></li>
+      <li><h3>3. What it asks about your PC</h3><p>For example the PC's own number, the list of installed programs, the antivirus, the BIOS. You choose the region whose rules count. Where they ask for your consent, it is off until you give it, for each kind of data. Siyaji refuses openly, never with a false answer, and tells you.</p><span class="badge next">Comes in the next version</span></li>
+    </ul>
+    <p class="small">The third layer is built and tested in a virtual machine. <b>It can't see or refuse every way of asking.</b> It doesn't refuse questions to Windows' own query service (WMI), direct calls into Windows, or what a web page reads inside the app. The rules for each region are our own reading, not legal advice.</p>
+    <h3 class="parts">The parts</h3>
     <ul class="cards">
       <li><h3>File filter</h3><p>Everything is closed unless you allow it. Per folder: read only, or read and write.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Monitor mode</h3><p>Writes down what the app asks for. Only "never" folders stay closed. Then you choose.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Log</h3><p>Every refusal: when, which program, which file. It never leaves your PC.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. It also counts for every program that the app starts.</p><span class="badge ok">Works in tests</span></li>
-      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">First version, in the beta</span></li>
+      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company. It works for an app with a network list or network monitoring, and only when Siyaji knows the name behind an address.</p><span class="badge soon">First version, in the beta</span></li>
       <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge soon">First version, in the beta</span></li>
       <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge soon">First version, in the beta</span></li>
     </ul>
@@ -165,14 +173,14 @@
   <section id="resolver">
     <h2>An address that leads somewhere else</h2>
     <div class="leads"><div><code>s-cdn.anthropic.com</code><small>looks like Anthropic</small></div><span aria-hidden="true">→</span><div><code>b-0.hexagon-cdn.com</code><small>a different name</small></div></div>
-    <p>This name is in Claude Desktop. Check it with <code>nslookup s-cdn.anthropic.com</code>. Saved files of one user show a script of Sift, an anti-fraud company, loaded from it. Anthropic names Sift as a supplier, but the address doesn't show it. The resolver check follows each name to its end and tells you. Another company is not always a tracker: you decide.</p>
+    <p>This name is in Claude Desktop. Check it with <code>nslookup s-cdn.anthropic.com</code>. Saved files of one user show a script of Sift, an anti-fraud company, loaded from it. Anthropic names Sift as a supplier, but the address doesn't show it. The resolver check follows the names it knows to their end and tells you. Another company is not always a tracker: you decide.</p>
   </section>
 
   <section id="limits">
     <h2>It reduces the risk. It is not full protection.</h2>
     <ul class="plainlist">
       <li>An app can still ask another program to read a file for it.</li>
-      <li>It does not hide hardware details, account names or running programs.</li>
+      <li>The beta does not hide hardware details, account names or running programs. The next version refuses some of these questions, not all.</li>
       <li>It can't see what an app sends to an address it may use.</li>
       <li>What an agent reads for a task goes to the AI's maker. Keep secrets out of its projects.</li>
       <li>Windows loads a driver only with Microsoft's signature, which this project doesn't have yet. Until then, the beta protects files only in Windows' test mode.</li>

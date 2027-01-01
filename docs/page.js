@@ -12,7 +12,7 @@
     'The fence': 'السياج', 'Siyaji puts a fence around it.': 'يضع «سياجي» سياجًا حوله.', 'The app gets its own folders, Windows\' folders and the project you choose. Everything else is closed.': 'يحصل التطبيق على مجلداته ومجلدات ويندوز والمشروع الذي تختاره. وكل ما عدا ذلك مغلق.',
     'Refused': 'رُفض', 'It asks. It is told no.': 'يطلب، فيُقال له: لا.', 'Nothing is faked: the app gets "access denied", and the log gets a line.': 'لا شيء مزوّر: يتلقى التطبيق «تم رفض الوصول»، ويُضاف سطر إلى السجل.',
     'You choose': 'أنت تختار', 'An app doesn\'t start? Watch what it needs.': 'التطبيق لا يبدأ؟ راقب ما يحتاجه.', 'Monitor mode lets it work and shows what it asked for. Then you decide.': 'وضع المراقبة يتركه يعمل، ويبيّن ما طلبه. ثم تقرر أنت.',
-    'Addresses': 'العناوين', 'Where does it connect?': 'بماذا يتصل؟', 'You choose the addresses too. One can look like the maker\'s and lead to another company: Siyaji tells you.': 'العناوين أيضًا تختارها أنت. وقد يبدو أحدها تابعًا للشركة المصنّعة ويؤدي إلى شركة أخرى، فيخبرك «سياجي».',
+    'Addresses': 'العناوين', 'Where does it connect?': 'بماذا يتصل؟', 'You choose the addresses too. One can look like the maker\'s and lead to another company.': 'العناوين أيضًا تختارها أنت. وقد يبدو أحدها تابعًا للشركة المصنّعة ويؤدي إلى شركة أخرى.',
     'Done': 'النهاية', 'Your AI app works. Your files stay yours.': 'تطبيقك يعمل. وملفاتك تبقى لك.', 'It reduces the risk. It is not full protection.': 'يقلّل الخطر، وليس حماية كاملة.',
     'Your project': 'مشروعك', 'you chose this': 'أنت اخترته', 'Its own folder': 'مجلده الخاص', 'settings, sign-in': 'الإعدادات والدخول', 'Documents': 'المستندات', 'contracts, taxes': 'عقود وضرائب', 'Photos': 'الصور', 'family': 'العائلة',
     'SSH keys': 'مفاتيح SSH', 'doors to your servers': 'أبواب خوادمك', 'Browser data': 'بيانات المتصفح', 'history, sign-ins': 'السجل والدخول', 'Other drives': 'أقراص أخرى', 'backups, clients': 'نسخ وعملاء',
@@ -26,7 +26,7 @@
     ['The fence', 7, 'Siyaji puts a fence around it.', 'The app gets its own folders, Windows\' folders and the project you choose. Everything else is closed.'],
     ['Refused', 8.5, 'It asks. It is told no.', 'Nothing is faked: the app gets "access denied", and the log gets a line.'],
     ['You choose', 8, 'An app doesn\'t start? Watch what it needs.', 'Monitor mode lets it work and shows what it asked for. Then you decide.'],
-    ['Addresses', 8.5, 'Where does it connect?', 'You choose the addresses too. One can look like the maker\'s and lead to another company: Siyaji tells you.'],
+    ['Addresses', 8.5, 'Where does it connect?', 'You choose the addresses too. One can look like the maker\'s and lead to another company.'],
     ['Done', 6, 'Your AI app works. Your files stay yours.', 'It reduces the risk. It is not full protection.']].map(([c, long, b, s]) => [w(c), long, w(b), w(s)]);
   const END = CHAPTERS.length - 1;
 
