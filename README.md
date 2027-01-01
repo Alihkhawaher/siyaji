@@ -289,7 +289,8 @@ bcdedit /set testsigning on
 
 "Test Mode" now stands in the lower right corner of the desktop. If the command says that the value is protected by Secure Boot, go back to step 2.
 
-**4. Install.** Run the setup. It must end with: "Siyaji is installed. Files are protected for the apps that you add." If you installed it before you
+**4. Install.** Run the setup. It must say: "Siyaji is installed. Files are protected for the apps that you add." Then Siyaji opens; later you find it in
+the Start menu. If you installed it before you
 switched on test mode, run the setup again.
 
 **5. See it work.** In Terminal:
@@ -300,7 +301,9 @@ copy C:\Windows\System32\cmd.exe C:\SiyajiTest\test.exe
 echo made-up > C:\SiyajiSecret\note.txt
 ```
 
-- Open Siyaji, add the app `C:\SiyajiTest\test.exe`, then start it and type `type C:\SiyajiSecret\note.txt`. It must say "Access is denied."
+- In Siyaji, choose **Add your first app** > **Choose a program file** and paste `C:\SiyajiTest\test.exe`. It is called "Windows Command Processor",
+  because it is a copy of that. Add it. Siyaji must say **Protecting**.
+- Start `C:\SiyajiTest\test.exe` and type `type C:\SiyajiSecret\note.txt`. It must say "Access is denied."
 - The same command in a normal Terminal must show `made-up`.
 - Siyaji's log must show that `C:\SiyajiSecret` was refused. (Windows looks into the folder before it opens the file.)
 

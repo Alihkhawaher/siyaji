@@ -55,7 +55,9 @@ impl Rules {
     /// Adds an app, protected at once, with these folders to read and change. It gives it a number that no other app had: `next-id` remembers the numbers of removed apps, and the log those
     /// of apps that were removed before there was a `next-id`.
     pub fn add(&mut self, name: &str, program: &str, folders: &[String], never: &[String], used: u64) -> u64 {
-        let top = self.apps().iter().filter_map(|a| a["id"].as_u64()).max().unwrap_or(0).max(used);
+        // `last-id` is the service's own count: it refuses a number that another app had before
+        let last = self.0["last-id"].as_u64().unwrap_or(0);
+        let top = self.apps().iter().filter_map(|a| a["id"].as_u64()).max().unwrap_or(0).max(used).max(last);
         let id = self.0["next-id"].as_u64().unwrap_or(1).max(top + 1);
         let app = json!({ "id": id, "name": name, "program": program, "enabled": true, "monitor": false, "notify": false,
             "folders": folders.iter().map(|p| json!({ "path": p, "write": true })).collect::<Vec<_>>(), "never": never, "network": { "mode": "open", "allow": [] } });
@@ -198,6 +200,14 @@ pub fn good_address(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_app_gets_a_number_that_the_service_accepts() {
+        // an app was removed, and the log that remembered its number is gone
+        let mut r = Rules(json!({ "version": 1, "apps": [], "last-id": 4, "revision": 2 }));
+        assert_eq!(r.add("New", "C:\\New", &[], &[], 0), 5);
+        assert_eq!(r.add("Newer", "C:\\Newer", &[], &[], 0), 6);
+    }
 
     #[test]
     fn inside_stops_at_folder_names() {

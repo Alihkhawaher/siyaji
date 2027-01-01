@@ -283,7 +283,7 @@ bcdedit /set testsigning on
 
 ستظهر عبارة "Test Mode" في أسفل يمين سطح المكتب. وإذا قال الأمر إن القيمة محمية من Secure Boot فارجع إلى الخطوة 2.
 
-**4. ثبّت البرنامج.** شغّل برنامج التثبيت. يجب أن ينتهي بهذه العبارة: "Siyaji is installed. Files are protected for the apps that you add." وإذا كنت قد ثبّته قبل تشغيل وضع الاختبار فشغّل برنامج التثبيت مرة أخرى.
+**4. ثبّت البرنامج.** شغّل برنامج التثبيت. يجب أن يقول: "Siyaji is installed. Files are protected for the apps that you add." ثم يفتح Siyaji، وتجده بعد ذلك في قائمة ابدأ. وإذا كنت قد ثبّته قبل تشغيل وضع الاختبار فشغّل برنامج التثبيت مرة أخرى.
 
 **5. شاهده يعمل.** في Terminal:
 
@@ -297,7 +297,8 @@ echo made-up > C:\SiyajiSecret\note.txt
 
 </div>
 
-- افتح Siyaji وأضف التطبيق ⁦`C:\SiyajiTest\test.exe`⁩، ثم شغّله واكتب ⁦`type C:\SiyajiSecret\note.txt`⁩. يجب أن يقول: "Access is denied."
+- في Siyaji اختر إضافة تطبيق، ثم اختيار ملف البرنامج، والصق ⁦`C:\SiyajiTest\test.exe`⁩. سيظهر باسم "Windows Command Processor" لأنه نسخة منه. أضفه. يجب أن يعرض Siyaji أنه يحميه.
+- شغّل ⁦`C:\SiyajiTest\test.exe`⁩ واكتب ⁦`type C:\SiyajiSecret\note.txt`⁩. يجب أن يقول: "Access is denied."
 - الأمر نفسه في Terminal العادي يجب أن يعرض ⁦`made-up`⁩.
 - يجب أن يبيّن سجل Siyaji أن ⁦`C:\SiyajiSecret`⁩ رُفض. (ينظر ويندوز في المجلد قبل أن يفتح الملف.)
 
