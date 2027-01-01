@@ -41,6 +41,28 @@ The filter works for any Windows app you add. Claude and Codex are only the reas
 | **Run in sandbox** | Right-click any program: it starts with only its own folder and the Windows files | planned |
 | **Installer and settings program** | Add apps and choose what each may open | planned |
 
+### Example: what the resolver check is for
+
+Claude Desktop contains an address that looks like Anthropic's own. Its name leads somewhere else:
+
+```
+s-cdn.anthropic.com  ──►  b-0.hexagon-cdn.com  ──►  34.54.194.141
+looks like Anthropic      another company's name
+```
+
+You can check it: `nslookup s-cdn.anthropic.com`. This was the answer of two public name servers (1.1.1.1 and 8.8.8.8) on 1 January 2027;
+it can change.
+
+[David Bellamy's saved files](https://github.com/DavidBellamy/claude-sift-beacon-evidence) show a script of **Sift**, an anti-fraud company, loaded from
+this address. He reports that it received the titles of private chats. Anthropic
+[names Sift as a supplier](https://www.anthropic.com/subprocessors) for fraud and abuse detection, but the address itself doesn't show that
+another company is behind it.
+
+- **An allow list alone can miss this.** "Everything under `anthropic.com`" would let it through.
+- **The resolver check follows the name to its end**, sees another company, and blocks it or shows it to you.
+- **Another company is not always a tracker.** Many honest services run on outside hosts such as Cloudflare. So only known trackers are
+  blocked, and you decide about the rest.
+
 ## Why
 
 In December 2026 two things became known within days:
