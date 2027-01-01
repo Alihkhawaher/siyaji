@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pcbash: سياج حول تطبيقات الذكاء الاصطناعي على ويندوز</title>
+<meta name="description" content="يتيح pcbash لأي تطبيق على ويندوز، مثل Claude وCodex، أن يعمل على جهازك من دون أن يتصفح ملفاتك. مفتوح المصدر وفي مرحلة مبكرة.">
+<meta property="og:title" content="pcbash: سياج حول تطبيقات ويندوز">
+<meta property="og:description" content="دع التطبيقات تعمل على جهازك من دون أن تتصفح ملفاتك.">
+<meta property="og:image" content="https://alihkhawaher.github.io/pcbash/pictures/share.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar">
+<meta name="theme-color" content="#14191C">
+<link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/pcbash/">
+<link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/pcbash/ar.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#start"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H14V14H2Z"/><circle class="dot" cx="8" cy="8" r="2.5"/></svg>pcbash</a>
+  <nav aria-label="الصفحة">
+    <a href="#film">شاهده يعمل</a><a href="#protections">الحماية</a><a href="#tests">الاختبارات</a><a href="#limits">الحدود</a>
+  </nav>
+  <a class="lang" href="./" lang="en" hreflang="en">English</a>
+  <a class="button small" href="https://github.com/Alihkhawaher/pcbash/blob/main/README.ar.md">GitHub</a>
+</header>
+
+<main id="start">
+  <section class="hero">
+    <h1>تطبيقك يعمل.<br>وملفاتك تبقى لك.</h1>
+    <p class="lead">يضع <bdi>pcbash</bdi> سياجًا حول أي تطبيق على ويندوز. لا يفتح التطبيق إلا ما تسمح به. وكل ما عدا ذلك يُرفض ويُكتب في سجل على جهازك.</p>
+    <p class="go"><a class="button" href="#film">شاهد كيف يعمل</a><a class="button plain" href="https://github.com/Alihkhawaher/pcbash">اقرأ الشيفرة</a></p>
+    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>مرحلة مبكرة</span> مرشّح الملفات يعمل في الاختبارات. البرنامج غير جاهز للتثبيت بعد.</p>
+  </section>
+
+  <!-- the film: page.js draws every moment of it from its time; no video -->
+  <section class="film" id="film" aria-label="كيف يعمل pcbash، شرح متحرك">
+    <div class="stage" tabindex="-1">
+      <canvas class="sky" aria-hidden="true"></canvas>
+      <div class="says" aria-live="off"></div>
+      <div class="world" aria-hidden="true">
+        <svg class="rays"></svg>
+        <div class="fence"><svg viewBox="0 0 330 254"><rect x="2" y="2" width="326" height="250" rx="14"/></svg><em>pcbash</em></div>
+        <div class="app"><div class="bar"><i></i><i></i><i></i><b>تطبيق ذكاء اصطناعي</b></div>
+          <div class="body"><p class="you">صحّح قائمة الأسعار في صفحتي</p><p class="it"><span></span></p></div></div>
+        <div class="files"></div>
+        <div class="log"><h3>السجل <small>يبقى على جهازك</small></h3><ol></ol></div>
+        <div class="choose"><h3>ماذا طلب؟</h3><ul></ul></div>
+        <div class="net"><div class="host a"></div><div class="host b"></div><div class="host c"></div><svg class="wire"></svg></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="play" type="button" aria-label="تشغيل"></button>
+      <div class="chapters" role="group" aria-label="الفصول"></div>
+      <span class="name"></span>
+    </div>
+    <noscript><p class="nojs">يحتاج الشرح المتحرك إلى <bdi>JavaScript</bdi>. والشرح نفسه مكتوب في الأسفل، تحت <a href="#protections">الحماية</a>.</p></noscript>
+  </section>
+
+  <section id="any">
+    <h2>لأي تطبيق، وليس لتطبيقات الذكاء الاصطناعي فقط</h2>
+    <p>أضف أي تطبيق على ويندوز: لعبة، أو محرّر صور، أو برنامجًا لا تعرفه بعد. لا شيء في المرشّح مصنوع خصيصًا لـ <bdi>Claude</bdi> أو <bdi>Codex</bdi>، فهما سبب إنشائه فقط.</p>
+    <p class="small">اختُبر حتى الآن مع <bdi>Claude</bdi>. قد تحتاج بعض التطبيقات إلى أن تفتح لها مجلدًا إضافيًا. وهو لا يناسب البرامج التي تعمل بصلاحيات المسؤول، لأنها تستطيع تغيير القواعد.</p>
+  </section>
+
+  <section id="why" class="two">
+    <div>
+      <h2>لماذا؟</h2>
+      <p>لتطبيق البرمجة بالذكاء الاصطناعي جزءان: <b>الوكيل</b>، وهو يغيّر الملفات لأنك طلبت منه ذلك، و<b>التطبيق</b> المحيط به، وهو يشغّل أيضًا شيفرة خاصة بالشركة المصنّعة في الخلفية. وعلى ويندوز يستطيع الاثنان فتح كل ما تستطيع أنت فتحه.</p>
+      <p>في ديسمبر 2026 عُرف أن في <bdi>Claude Desktop</bdi> فحصًا مخفيًا للجهاز، وأن تطبيق <bdi>Codex</bdi> أرسل تغييرات في الشيفرة مع أن التحليلات كانت مطفأة. تقول <bdi>Anthropic</bdi> إن الأول اختبار لمنع الاحتيال كان أوسع من اللازم، وقد أزالته. ويُنقل عن <bdi>OpenAI</bdi> أن الثاني خطأ برمجي، وقد أوقفته.</p>
+      <p>لا ينحاز <bdi>pcbash</bdi> إلى أحد. ينبغي ألا <em>يستطيع</em> أي تطبيق تصفّح ملفاتك الخاصة إلا إذا أعطيتها له بنفسك. <a href="https://github.com/Alihkhawaher/pcbash#sources">كل المصادر</a></p>
+    </div>
+    <figure>
+      <img src="pictures/claude-fenced.png" width="600" height="599" alt="نافذة الترحيب في تطبيق Claude، مفتوحة وتعمل خلف المرشّح" loading="lazy">
+      <figcaption>صورة حقيقية: <bdi>Claude</bdi> مفتوح خلف المرشّح في جهاز افتراضي، والمستندات وسطح المكتب والتنزيلات والمفاتيح مغلقة أمامه.</figcaption>
+    </figure>
+  </section>
+
+  <section id="protections">
+    <h2>الحماية</h2>
+    <ul class="cards">
+      <li><h3>مرشّح الملفات</h3><p>كل شيء مغلق إلا ما تسمح به. ولكل مجلد: قراءة فقط، أو قراءة وكتابة.</p><span class="badge ok">يعمل في الاختبارات</span></li>
+      <li><h3>مجلدات مغلقة دائمًا</h3><p>تبقى مغلقة حتى داخل مجلد سمحت به. للمفاتيح والمستندات الخاصة.</p><span class="badge ok">يعمل في الاختبارات</span></li>
+      <li><h3>وضع المراقبة</h3><p>لا يرفض شيئًا، ويكتب ما يطلبه التطبيق. ثم تختار أنت.</p><span class="badge ok">يعمل في الاختبارات</span></li>
+      <li><h3>السجل</h3><p>كل رفض: متى، وأي برنامج، وأي ملف. لا يغادر جهازك أبدًا.</p><span class="badge ok">يعمل في الاختبارات</span></li>
+      <li><h3>مرشّح الشبكة</h3><p>قائمة عناوين مسموحة لكل تطبيق. مثلًا: لا يتصل <bdi>Codex</bdi> إلا بـ <bdi>OpenAI</bdi>.</p><span class="badge soon">قيد الإنشاء</span></li>
+      <li><h3>فحص وجهة العنوان</h3><p>يكشف العناوين التي تبدو تابعة للشركة المصنّعة لكنها تؤدي إلى شركة أخرى.</p><span class="badge soon">قيد الإنشاء</span></li>
+      <li><h3>برنامج الإعدادات</h3><p>أضف التطبيقات، واختر المجلدات، واقرأ السجل، وشاهد ما يستحق نظرة.</p><span class="badge soon">قيد الإنشاء</span></li>
+      <li><h3>تشغيل في صندوق معزول</h3><p>انقر أي برنامج بالزر الأيمن ليبدأ خلف السياج.</p><span class="badge soon">قيد الإنشاء</span></li>
+    </ul>
+    <div class="promise">
+      <h3>ما لن يفعله أبدًا</h3>
+      <ul><li><b>لا يزوّر شيئًا.</b> يرى التطبيق جهازك الحقيقي، ويُقال له «تم رفض الوصول».</li><li><b>لا يغيّر التطبيق</b> ولا ملفاته ولا اتصالاته بالشبكة.</li><li><b>لا يتجاوز أي فحص أمني</b> لحسابك.</li><li><b>لا يرسل شيئًا إلى أي مكان.</b> ولا يجمع بيانات عن الاستخدام.</li></ul>
+    </div>
+  </section>
+
+  <section id="tests">
+    <h2>ماذا أظهرت الاختبارات؟</h2>
+    <p class="numbers"><span><b>28</b> طريقة للوصول إلى ملف سري أو لاستخدام مجلد</span><span><b>0</b> نتيجة خاطئة والمرشّح يعمل</span><span><b>28</b> تفتح من جديد بعد إزالته</span></p>
+    <div class="asked">
+      <h3>ما طلبه <bdi>Claude</bdi> في أول 30 ثانية ولم يحصل عليه</h3>
+      <table>
+        <thead><tr><th>طلب</th><th>سبب بريء محتمل (تخميننا)</th></tr></thead>
+        <tbody>
+          <tr><td>مجلدات بيانات <bdi>Chrome</bdi> و<bdi>Edge</bdi> ومتصفحين آخرين</td><td>يبحث عن إضافته الخاصة بالمتصفح</td></tr>
+          <tr><td><code>.ssh</code> و<code>.gnupg</code> وملفات بدء سطر الأوامر</td><td>ميزات <bdi>SSH</bdi> وسطر الأوامر فيه</td></tr>
+          <tr><td>المستندات وسطح المكتب والتنزيلات</td><td>فحص للمجلدات المعتادة</td></tr>
+          <tr><td>قائمة كل ما في <code>C:\</code></td><td>يبحث عن الطريق إلى مجلداته</td></tr>
+        </tbody>
+      </table>
+      <p><b>هذا ليس دليلًا على التجسس.</b> يبيّن السجل ما طلب التطبيق فتحه، ولا يبيّن أنه قرأ شيئًا أو أرسله. وقد فُتح التطبيق من دون كل ذلك.</p>
+      <p class="small">1 يناير 2027، <bdi>Claude Desktop 20.10192.1</bdi>، جهاز افتراضي بنظام <bdi>Windows 11</bdi> وملفات مصطنعة، من دون تسجيل دخول. اختبار <bdi>Codex</bdi> جارٍ.</p>
+    </div>
+  </section>
+
+  <section id="resolver">
+    <h2>عنوان يؤدي إلى مكان آخر</h2>
+    <div class="leads"><div><code>s-cdn.anthropic.com</code><small>يبدو تابعًا لـ <bdi>Anthropic</bdi></small></div><span aria-hidden="true">←</span><div><code>b-0.hexagon-cdn.com</code><small>اسم شركة أخرى</small></div></div>
+    <p>هذا الاسم موجود في <bdi>Claude Desktop</bdi>. تحقق منه بالأمر <code>nslookup s-cdn.anthropic.com</code>. تُظهر ملفات محفوظة لأحد المستخدمين أن برنامجًا نصيًا لشركة <bdi>Sift</bdi>، وهي شركة لمكافحة الاحتيال، حُمّل منه. تذكر <bdi>Anthropic</bdi> شركة <bdi>Sift</bdi> ضمن مورّديها، لكن العنوان لا يبيّن ذلك. يتتبع الفحص كل اسم إلى نهايته ويخبرك. الشركة الأخرى ليست دائمًا أداة تتبّع، والقرار لك.</p>
+  </section>
+
+  <section id="limits">
+    <h2>يقلّل الخطر، وليس حماية كاملة.</h2>
+    <ul class="plainlist">
+      <li>يستطيع التطبيق أن يطلب من برنامج آخر قراءة ملف بدلًا منه.</li>
+      <li>لا يُخفي تفاصيل الجهاز ولا أسماء الحسابات ولا البرامج التي تعمل.</li>
+      <li>لا يرى ما يرسله التطبيق إلى عنوان مسموح له.</li>
+      <li>ما يقرؤه الوكيل لإنجاز مهمة يصل إلى الشركة المصنّعة. لا تضع أسرارًا في مشاريعه.</li>
+      <li>لا يحمّل ويندوز برنامج تشغيل إلا بتوقيع <bdi>Microsoft</bdi>، وهذا المشروع لا يملكه بعد.</li>
+    </ul>
+    <p class="go"><a class="button" href="https://github.com/Alihkhawaher/pcbash/blob/main/README.ar.md">اقرأ المزيد على GitHub</a><a class="button plain" href="https://github.com/Alihkhawaher/pcbash/issues">اسأل أو أبلغ عن مشكلة</a></p>
+  </section>
+</main>
+<footer><p>برنامج <bdi>pcbash</bdi> مفتوح المصدر (<bdi>GPL-3.0</bdi>) وغير تجاري. ولا علاقة له بـ <bdi>Anthropic</bdi> أو <bdi>OpenAI</bdi>. لا تحفظ هذه الصفحة ملفات ارتباط، ولا تحمّل شيئًا من مواقع أخرى.</p></footer>
+<script src="page.js"></script>
+</body>
+</html>

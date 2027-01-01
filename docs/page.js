@@ -6,13 +6,28 @@
   const at = (t, from, long = .6, how = out) => how(clamp((t - from) / long)), mix = (a, b, p) => a + (b - a) * p;
   const NS = 'http://www.w3.org/2000/svg', svg = (p, n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return p.appendChild(e) };
 
+  // the film's words in Arabic (ar.html); a word that is missing here stays English
+  const AR = document.documentElement.lang === 'ar', WORDS = {
+    'Today': 'اليوم', 'An AI app runs as you.': 'تطبيق الذكاء الاصطناعي يعمل باسمك.', 'So it can open everything that you can: documents, photos, keys, other programs.': 'لذلك يستطيع فتح كل ما تفتحه أنت: المستندات والصور والمفاتيح والبرامج الأخرى.',
+    'The fence': 'السياج', 'pcbash puts a fence around it.': 'يضع pcbash سياجًا حوله.', 'The app gets its own folders and the project you choose. Everything else is closed.': 'يحصل التطبيق على مجلداته والمشروع الذي تختاره. وكل ما عدا ذلك مغلق.',
+    'Refused': 'رُفض', 'It asks. It is told no.': 'يطلب، فيُقال له: لا.', 'Nothing is faked: the app gets "access denied", and the log gets a line.': 'لا شيء مزوّر: يتلقى التطبيق «تم رفض الوصول»، ويُضاف سطر إلى السجل.',
+    'You choose': 'أنت تختار', 'Not sure what it needs? Watch first.': 'لا تعرف ما يحتاجه؟ راقب أولًا.', 'Monitor mode refuses nothing and shows what the app asked for. Then you decide.': 'وضع المراقبة لا يرفض شيئًا، ويبيّن ما طلبه التطبيق. ثم تقرر أنت.',
+    'Addresses': 'العناوين', 'Next: where does it connect?': 'بعد ذلك: بماذا يتصل؟', 'Being built: an address can look like the maker\'s and lead to another company.': 'قيد الإنشاء: قد يبدو العنوان تابعًا للشركة المصنّعة، ويؤدي إلى شركة أخرى.',
+    'Done': 'النهاية', 'Your AI app works. Your files stay yours.': 'تطبيقك يعمل. وملفاتك تبقى لك.', 'It reduces the risk. It is not full protection.': 'يقلّل الخطر، وليس حماية كاملة.',
+    'Your project': 'مشروعك', 'you chose this': 'أنت اخترته', 'Its own folder': 'مجلده الخاص', 'settings, sign-in': 'الإعدادات والدخول', 'Documents': 'المستندات', 'contracts, taxes': 'عقود وضرائب', 'Photos': 'الصور', 'family': 'العائلة',
+    'SSH keys': 'مفاتيح SSH', 'doors to your servers': 'أبواب خوادمك', 'Browser data': 'بيانات المتصفح', 'history, sign-ins': 'السجل والدخول', 'Other drives': 'أقراص أخرى', 'backups, clients': 'نسخ وعملاء',
+    'The app asked for your Documents': 'طلب التطبيق مستنداتك', 'The app asked for your SSH keys': 'طلب التطبيق مفاتيح SSH', 'The app asked for Chrome\'s data': 'طلب التطبيق بيانات Chrome',
+    'Allow changes': 'اسمح بالتغيير', 'Leave closed': 'اتركه مغلقًا', 'Never': 'مغلق دائمًا', 'Choose': 'اختر', 'on your list': 'في قائمتك', 'looks like the maker\'s': 'يبدو تابعًا للشركة المصنّعة', 'where it really leads: another company': 'وجهته الحقيقية: شركة أخرى',
+    'I changed the three prices on your page.': 'غيّرت الأسعار الثلاثة في صفحتك.', 'Play': 'تشغيل', 'Pause': 'إيقاف مؤقت', 'Play again': 'تشغيل من جديد' };
+  const w = s => AR && WORDS[s] || s;
+
   const CHAPTERS = [
     ['Today', 7.5, 'An AI app runs as you.', 'So it can open everything that you can: documents, photos, keys, other programs.'],
     ['The fence', 7, 'pcbash puts a fence around it.', 'The app gets its own folders and the project you choose. Everything else is closed.'],
     ['Refused', 8.5, 'It asks. It is told no.', 'Nothing is faked: the app gets "access denied", and the log gets a line.'],
     ['You choose', 8, 'Not sure what it needs? Watch first.', 'Monitor mode refuses nothing and shows what the app asked for. Then you decide.'],
     ['Addresses', 8.5, 'Next: where does it connect?', 'Being built: an address can look like the maker\'s and lead to another company.'],
-    ['Done', 6, 'Your AI app works. Your files stay yours.', 'It reduces the risk. It is not full protection.']];
+    ['Done', 6, 'Your AI app works. Your files stay yours.', 'It reduces the risk. It is not full protection.']].map(([c, long, b, s]) => [w(c), long, w(b), w(s)]);
   const END = CHAPTERS.length - 1;
 
   const I = { doc: 'M4 1.5H9.5L13 5V14.5H4ZM9.5 1.5V5H13', pic: 'M2 3H14V13H2ZM2 11L6 7.5L9 10.500L11 8.5L14 11', key: 'M9.3 6.7A3.300 3.300 0 1 0 6.700 9.300L8 8M8 8L14 14M12 12L13.500 10.500', web: 'M8 1.700A6.300 6.300 0 1 0 8 14.300A6.300 6.300 0 1 0 8 1.700M1.700 8H14.300M8 1.700C5 5 5 11 8 14.300C11 11 11 5 8 1.700', code: 'M5.500 4L1.500 8L5.500 12M10.500 4L14.500 8L10.500 12', box: 'M2 5L8 2L14 5V11L8 14L2 11ZM2 5L8 8L14 5M8 8V14' };
@@ -23,18 +38,20 @@
     ['SSH keys', 'doors to your servers', 'key', 0, [884, 336], [204, 400]], ['Browser data', 'history, sign-ins', 'web', 0, [872, 416], [204, 470]], ['Other drives', 'backups, clients', 'box', 0, [826, 496], [4, 540]]];
   const box = $('.files'), files = FILES.map(([n, s, i, ok]) => {
     const e = document.createElement('div'); e.className = 'file' + (ok ? ' yes' : '');
-    e.innerHTML = `<svg class="sign" viewBox="0 0 16 16"><path d="${I[i]}"/></svg><span>${n}<small>${s}</small></span><u class="ring"></u><svg class="sign mark" viewBox="0 0 16 16"><path d="${ok ? 'M2.500 8.500L6.300 12.300L13.500 4' : 'M3 8H13'}"/></svg>`;
+    e.innerHTML = `<svg class="sign" viewBox="0 0 16 16"><path d="${I[i]}"/></svg><span>${w(n)}<small>${w(s)}</small></span><u class="ring"></u><svg class="sign mark" viewBox="0 0 16 16"><path d="${ok ? 'M2.500 8.500L6.300 12.300L13.500 4' : 'M3 8H13'}"/></svg>`;
     return box.appendChild(e) });
   const rays = $('.rays'), ray = files.map(() => [svg(rays, 'line', {}), svg(rays, 'circle', { r: 5 })]);
   const LOG = [['Claude asked for your Documents', 2.300], ['Claude asked for your SSH keys', 3.500], ['Claude asked for Chrome\'s data', 4.700]];
-  const logs = LOG.map(([s]) => { const l = document.createElement('li'); l.innerHTML = `<span>${s.replace('Claude', 'The app')}</span><i>Refused</i>`; return $('.log ol').appendChild(l) });
+  const logs = LOG.map(([s]) => { const l = document.createElement('li'); l.innerHTML = `<span>${w(s.replace('Claude', 'The app'))}</span><i>${w('Refused')}</i>`; return $('.log ol').appendChild(l) });
   const PICK = [['Your project', 'Allow changes', 2.600, 'on'], ['Its own folder', 'Allow changes', 3.400, 'on'], ['Browser data', 'Leave closed', 4.200, ''], ['SSH keys', 'Never', 5, 'never']];
-  const picks = PICK.map(([s]) => { const l = document.createElement('li'); l.innerHTML = `<span>${s}</span><i>Choose</i>`; return $('.choose ul').appendChild(l) });
+  const picks = PICK.map(([s]) => { const l = document.createElement('li'); l.innerHTML = `<span>${w(s)}</span><i>${w('Choose')}</i>`; return $('.choose ul').appendChild(l) });
   const hosts = ['.host.a', '.host.b', '.host.c'].map(s => $(s)), wires = [0, 1, 2].map(() => svg($('.wire'), 'path', { pathLength: 1, 'stroke-dasharray': 1 }));
-  hosts[0].innerHTML = 'api.openai.com<small>on your list</small>'; hosts[1].innerHTML = 's-cdn.anthropic.com<small>looks like the maker\'s</small>'; hosts[2].innerHTML = 'b-0.hexagon-cdn.com<small>where it really leads: another company</small>';
+  hosts[0].innerHTML = `<bdi>api.openai.com</bdi><small>${w('on your list')}</small>`; hosts[1].innerHTML = `<bdi>s-cdn.anthropic.com</bdi><small>${w('looks like the maker\'s')}</small>`; hosts[2].innerHTML = `<bdi>b-0.hexagon-cdn.com</bdi><small>${w('where it really leads: another company')}</small>`;
   const says = CHAPTERS.map(([, , b, s]) => { const e = document.createElement('div'); e.innerHTML = '<b></b><span></span>'; e.children[0].textContent = b; e.children[1].textContent = s; return $('.says').appendChild(e) });
   const app = $('.app'), fence = $('.fence'), rect = $('.fence rect'), tag = $('.fence em'), log = $('.log'), choose = $('.choose'), typed = $('.app .it span');
   rect.setAttribute('pathLength', 100); rect.style.strokeDasharray = 100;
+
+  const DONE = w('I changed the three prices on your page.');
 
   let W = 0, H = 0, k = 1, phone = false, stars = [];
   const sky = $('.sky'), g = sky.getContext('2d');
@@ -55,7 +72,7 @@
     const scale = phone ? [.66, .66, .66, .6, .6, .66] : [1, 1, 1, 1, .9, 1];
     const p = at(t, 0, .9, soft), a = home[Math.max(0, n - 1)], b = home[n], x = mix(a[0], b[0], p), y = mix(a[1], b[1], p), z = mix(scale[Math.max(0, n - 1)], scale[n], p);
     const arrive = n ? 1 : at(t, .3, .8); app.style.transformOrigin = fence.style.transformOrigin = '0 0';
-    put(app, x, y + (1 - arrive) * 30, arrive, z); typed.textContent = 'I changed the three prices on your page.'.slice(0, n ? 99 : Math.round(at(t, 1.600, 1.600, v => v) * 40));
+    put(app, x, y + (1 - arrive) * 30, arrive, z); typed.textContent = DONE.slice(0, n ? 99 : Math.round(at(t, 1.600, 1.600, v => v) * DONE.length));
     const up = n === 0 ? 0 : n === 1 ? at(t, .9, 1.500, soft) : 1; put(fence, x - 20 * z, y - 20 * z, up ? 1 : 0, z); rect.style.strokeDashoffset = 100 * (1 - up); tag.style.opacity = at(up, .7, .3);
     const cx = x + 145 * z, cy = y + 107 * z;
 
@@ -80,7 +97,7 @@
 
     // you choose
     const co = n === 3 ? at(t, .8, .6) * (1 - at(t, LONG - .5, .4)) : 0; put(choose, phone ? 10 : 560, (phone ? 345 : 226) + (1 - co) * 24, co, phone ? .97 : 1.120);
-    picks.forEach((e, i) => { const q = co ? at(t, 1.300 + i * .18, .4) : 0, done = t > PICK[i][2] && n === 3; e.style.opacity = q; e.className = done ? PICK[i][3] : ''; e.lastChild.textContent = done ? PICK[i][1] : 'Choose'; e.lastChild.style.transform = `scale(${done ? 1 + .12 * (1 - at(t, PICK[i][2], .35)) : 1})` });
+    picks.forEach((e, i) => { const q = co ? at(t, 1.300 + i * .18, .4) : 0, done = t > PICK[i][2] && n === 3; e.style.opacity = q; e.className = done ? PICK[i][3] : ''; e.lastChild.textContent = w(done ? PICK[i][1] : 'Choose'); e.lastChild.style.transform = `scale(${done ? 1 + .12 * (1 - at(t, PICK[i][2], .35)) : 1})` });
 
     // addresses
     const P = phone ? [[75, 158], [75, 464], [75, 552]] : [[470, 190], [470, 420], [810, 420]], on = [.9, 2.600, 4.600];
@@ -96,14 +113,14 @@
   // play, pause, jump
   const pp = $('.play'), name = $('.controls .name'), segs = CHAPTERS.map(([c], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `${i + 1}. ${c}`); b.innerHTML = '<i></i>'; b.onclick = () => go(i); return $('.chapters').appendChild(b) });
   let now = 0, t = 0, running = false, then = 0, wanted = !matchMedia('(prefers-reduced-motion: reduce)').matches, ended = false, seen = false;
-  const face = () => { pp.innerHTML = running ? '<svg viewBox="0 0 16 16"><path d="M3 2H6.500V14H3ZM9.500 2H13V14H9.500Z"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M4 2L14 8L4 14Z"/></svg>'; pp.setAttribute('aria-label', running ? 'Pause' : ended ? 'Play again' : 'Play') };
+  const face = () => { pp.innerHTML = running ? '<svg viewBox="0 0 16 16"><path d="M3 2H6.500V14H3ZM9.500 2H13V14H9.500Z"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M4 2L14 8L4 14Z"/></svg>'; pp.setAttribute('aria-label', w(running ? 'Pause' : ended ? 'Play again' : 'Play')) };
   const paint = () => { draw(now, t); segs.forEach((b, i) => { b.firstChild.style.setProperty('--p', i < now ? 1 : i === now ? clamp(t / CHAPTERS[i][1]) : 0); b.setAttribute('aria-current', i === now) }); name.textContent = CHAPTERS[now][0] };
   const tick = c => { if (!running) return; t += Math.min(.1, (c - then) / 1000); then = c;
     if (t >= CHAPTERS[now][1]) { if (now === END) { t = CHAPTERS[END][1]; running = false; ended = true; face(); paint(); return } now++; t = 0 } paint(); requestAnimationFrame(tick) };
   const run = on => { if (on === running) return; running = on; face(); if (on) { then = performance.now(); requestAnimationFrame(tick) } };
   const go = i => { now = i; t = 0; ended = false; wanted = true; paint(); run(true) };
   pp.onclick = () => { if (ended) return go(0); wanted = !running; run(wanted) };
-  $('.controls').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(Math.min(END, Math.max(0, now + d))); segs[now].focus() } };
+  $('.controls').onkeydown = e => { const d = { ArrowRight: AR ? -1 : 1, ArrowLeft: AR ? 1 : -1 }[e.key]; if (d) { e.preventDefault(); go(Math.min(END, Math.max(0, now + d))); segs[now].focus() } };
   addEventListener('resize', () => { size(); paint() }); size();
   const one = location.hash.match(/^#film=(\d):([\d.]+)$/); face();
   if (one) { now = +one[1]; t = +one[2]; paint(); addEventListener('load', () => film.scrollIntoView({ behavior: 'instant' })); return }

@@ -1,9 +1,14 @@
 # pcbash
 
+**English** · [العربية](README.ar.md)
+
 **Let AI desktop apps work on your PC without letting them look through your files.**
 
 pcbash puts a fence around an app. The app opens only what you allow. Everything else is refused and written to a log that stays on your
-PC. It works for any Windows app; Claude and Codex are the reason it was made.
+PC.
+
+**It works with any Windows app, not only AI apps.** Nothing in the filter is made for Claude or Codex; they are only the reason it was made.
+Tested so far with Claude.
 
 [![An AI app inside a fence: the project is open to it, documents, photos, keys and other drives are closed](docs/pictures/share.png)](https://alihkhawaher.github.io/pcbash/)
 
@@ -207,7 +212,8 @@ For the rest you decide, because many honest services use another company's serv
 - another program opens a file and hands it over;
 - it was already running when the rules came. Start it again;
 - someone else made a hard link to a file inside an allowed folder;
-- it uses the `pcbash` command, which does not check who calls it.
+- it uses the `pcbash` command, which does not check who calls it;
+- it runs with administrator rights, because then it can change the rules.
 
 **pcbash does not**
 - hide hardware details, account names, running programs or open ports;

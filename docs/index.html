@@ -10,6 +10,8 @@
 <meta property="og:image" content="https://alihkhawaher.github.io/pcbash/pictures/share.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#14191C">
+<link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/pcbash/">
+<link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/pcbash/ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="page.css">
 </head>
@@ -19,13 +21,14 @@
   <nav aria-label="Page">
     <a href="#film">See it work</a><a href="#protections">Protections</a><a href="#tests">Tests</a><a href="#limits">Limits</a>
   </nav>
+  <a class="lang" href="ar.html" lang="ar" hreflang="ar">العربية</a>
   <a class="button small" href="https://github.com/Alihkhawaher/pcbash">GitHub</a>
 </header>
 
 <main id="start">
   <section class="hero">
     <h1>Your AI app works.<br>Your files stay yours.</h1>
-    <p class="lead">pcbash puts a fence around an app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
+    <p class="lead">pcbash puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
     <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/pcbash">Read the code</a></p>
     <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> The file filter works in tests. It is not ready to install yet.</p>
   </section>
@@ -52,6 +55,12 @@
       <span class="name"></span>
     </div>
     <noscript><p class="nojs">The animated explanation needs JavaScript. The same is written below, under <a href="#protections">Protections</a>.</p></noscript>
+  </section>
+
+  <section id="any">
+    <h2>For any app, not only AI apps</h2>
+    <p>Add any Windows app: a game, a photo tool, a program you don't know yet. Nothing in the filter is made for Claude or Codex; they are only the reason it was made.</p>
+    <p class="small">Tested so far with Claude. Some apps may need one more folder opened. It is not for programs that run with administrator rights: those can change the rules.</p>
   </section>
 
   <section id="why" class="two">
