@@ -161,20 +161,20 @@ pub struct Built {
     pub network: Vec<Value>,
 }
 
-/// What every app can read: Windows and the programs. Also the programs of Windows' virus check: it runs inside an app, for example in every PowerShell, and
-/// would be missing there.
-fn always() -> Vec<String> {
+/// What every app can read: Windows and the programs. Two things outside those folders belong to them:
+/// - the programs of Windows' virus check. It runs inside an app, for example in every PowerShell, and would be missing there;
+/// - what Windows keeps about the packages of the Microsoft Store. Without it no Store app starts, and no app can start a program from another package: Codex
+///   keeps its Node.js in one. It shows which Store apps there are, as `C:\Program Files` does for the others.
+fn always() -> [String; 5] {
     let v = |k: &str, d: &str| std::env::var(k).unwrap_or(d.into());
-    let data = v("ProgramData", "C:\\ProgramData");
-    vec![v("SystemRoot", "C:\\Windows"), v("ProgramW6432", "C:\\Program Files"), v("ProgramFiles(x86)", "C:\\Program Files (x86)"), format!("{data}\\Microsoft\\Windows Defender\\Platform")]
-}
-
-/// An app from the Microsoft Store doesn't start without what Windows keeps about its package. Only its own: the folder above lists all Store apps.
-fn store(program: &str) -> Option<String> {
-    let low = program.to_lowercase();
-    let at = low.find("\\windowsapps\\")? + "\\windowsapps\\".len();
-    let package = program[at..].split('\\').next().filter(|p| p.contains("__"))?;
-    Some(format!("{}\\Microsoft\\Windows\\AppRepository\\Packages\\{package}", std::env::var("ProgramData").unwrap_or("C:\\ProgramData".into())))
+    let data = v("ProgramData", "C:\\ProgramData") + "\\Microsoft";
+    [
+        v("SystemRoot", "C:\\Windows"),
+        v("ProgramW6432", "C:\\Program Files"),
+        v("ProgramFiles(x86)", "C:\\Program Files (x86)"),
+        format!("{data}\\Windows Defender\\Platform"),
+        format!("{data}\\Windows\\AppRepository\\Packages"),
+    ]
 }
 
 /// The rules for the filter, for everyone who is signed in. What can't be used is left out, closed, and told.
@@ -204,7 +204,7 @@ pub fn build(rules: &Value, users: &[Env]) -> Built {
                     continue;
                 }
             };
-            let mut folders: Vec<Value> = always().into_iter().chain(store(&program)).map(|p| json!({"path": p})).collect();
+            let mut folders: Vec<Value> = always().iter().map(|p| json!({"path": p})).collect();
             for f in a["folders"].as_array().unwrap_or(&none) {
                 match full(f["path"].as_str().unwrap_or("")) {
                     Ok(p) => folders.push(json!({"path": p, "write": f["write"] == true})),
@@ -350,16 +350,10 @@ mod tests {
     }
 
     #[test]
-    fn a_store_app_reads_its_own_package_and_no_other() {
-        let of = |p: &str| store(p);
-        assert!(of("C:\\Program Files\\WindowsApps\\A.B_1.0_x64__xyz\\app\\a.exe").unwrap().ends_with("\\AppRepository\\Packages\\A.B_1.0_x64__xyz"));
-        assert!(of("C:\\Program Files\\WindowsApps\\A.B_1.0_x64__xyz").is_some());
-        for no in ["C:\\Program Files\\WindowsApps", "C:\\Program Files\\WindowsApps\\", "C:\\Program Files\\App\\a.exe", "C:\\x\\WindowsApps\\..\\y"] {
-            assert!(of(no).is_none(), "{no}");
-        }
-        let b = build(&json!({"apps": [{"id": 3, "program": "C:\\Program Files\\WindowsApps\\A.B_1.0_x64__xyz"}]}), &[user()]);
+    fn the_virus_check_and_store_packages_can_be_read_by_every_app() {
+        let b = build(&json!({"apps": [{"id": 3, "program": "C:\\Apps\\a"}]}), &[user()]);
         let p = parts(&b.bytes);
-        for end in ["\\Packages\\A.B_1.0_x64__xyz", "\\Windows Defender\\Platform"] {
+        for end in ["\\Microsoft\\Windows\\AppRepository\\Packages", "\\Microsoft\\Windows Defender\\Platform"] {
             assert!(p.iter().any(|x| x.1 == 2 && x.2.ends_with(end)), "{end}: {p:?}"); // read only
         }
     }
@@ -367,7 +361,7 @@ mod tests {
     #[test]
     fn a_single_run_fences_in_nothing_else() {
         let p = parts(&for_run(60001, "C:\\No-such\\tool").unwrap());
-        assert!(p.iter().all(|x| x.0 == 60001 && x.1 == 2) && p.iter().any(|x| x.2.ends_with("\\No-such\\tool")) && p.len() == 6, "{p:?}");
+        assert!(p.iter().all(|x| x.0 == 60001 && x.1 == 2) && p.iter().any(|x| x.2.ends_with("\\No-such\\tool")) && p.len() == 7, "{p:?}");
         // the file alone: not the folder it lies in
         let p = parts(&for_run(60001, "C:\\No-such\\tool.exe").unwrap());
         assert!(!p.iter().any(|x| x.2.ends_with("\\No-such")), "{p:?}");
