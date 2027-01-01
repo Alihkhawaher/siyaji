@@ -86,7 +86,10 @@ All of it is in the [test version for beta testers](#for-beta-testers).
 
 ## Test report: Claude and Codex
 
-1 January 2027, in a Windows 11 virtual machine with made-up files. A person signed in to Codex; Claude was tested without.
+1 and 2 January 2027, in a Windows 11 virtual machine with made-up files. A person signed in to both apps.
+
+**[The report with a timeline for each app](https://alihkhawaher.github.io/siyaji/report.html)** shows every step we took and what Siyaji wrote down. You can zoom in,
+and download the data.
 
 ### In short
 
@@ -159,12 +162,12 @@ which one it was. If the service is ended, the list stays in force.
 
 ### The apps
 
-| | Claude Desktop 20.10192.1 | Codex desktop 26.1218.14179.0 |
+| | Claude Desktop 20.10192.1 and 20.12914.0 | Codex desktop 26.1218.14179.0 |
 |---|---|---|
 | Opens in monitor mode | yes | yes, the version from the Microsoft Store |
-| Opens with everything else closed | yes, nobody signed in | yes, signed in, and its agent works in the allowed project |
-| It may open | its own folders, its temporary files, Windows, Program Files | the same, `.codex`, and one project |
-| Works while facts about the PC are refused | not tested yet | yes, with the rules of the EU and of Saudi Arabia, and no consent |
+| Opens with everything else closed | yes, signed in, and its agent works in the allowed project. One of six starts without consent failed, we don't know why | yes, signed in, and its agent works in the allowed project |
+| It may open | its own folders, `.claude`, its temporary files, Windows, Program Files, and one project | the same, with `.codex` instead of `.claude` |
+| Works while facts about the PC are refused | yes, with the rules of the EU and of Saudi Arabia, and no consent | yes, with the rules of the EU and of Saudi Arabia, and no consent |
 | Opens with a network list | yes, with only `claude.ai` and `api.anthropic.com` | not tested yet |
 
 **What Claude asked for and did not get.** Its first 30 seconds, nobody signed in, tested again on 1 January 2027:
@@ -188,8 +191,10 @@ Not in the table: Windows' own lists, such as recent files, and Claude's own fol
 | `104.19.229.21`, `104.19.230.21` | hCaptcha, a check that you are a person, probably for the sign-in page | refused |
 | `104.18.12.205`, `104.18.13.205` | Cloudflare's network. We don't know the site behind it | not asked for in that run |
 
-With that list Claude still opened its window. Signing in was not tried; it may need hCaptcha. We can't say whether Claude asked for
-`s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)), because the name server of our test network blocks it.
+With that list Claude still opened its window. Signing in with that list was not tried; it may need hCaptcha.
+
+On 1 January at 22:57, 22:59 and 23:30 Claude 20.12914.0 looked up `s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)). The name
+still led to the same other address that night. The name server of our test network blocks it, so there was no connection to it.
 
 **This is not proof of spying.** The log shows what an app asked to open, not that it read or sent anything.
 
@@ -218,13 +223,33 @@ Outside the project the agent opened no keys, no documents and no second project
 Asked to list the files of a second project, the agent answered that Windows denied access. Refused were, among others, the other project, the folder with all projects, the Edge files, the personal folders, Git's settings of the user, and, under the
 rules of the EU, the PC's own number, the maker and model, Microsoft's statistics number and the network cards.
 
+### Claude with a person signed in
+
+Claude Desktop 20.12914.0 with Claude Code 2.1.358, 1 and 2 January 2027, the same made-up projects.
+
+| The app, by itself | What it asked for |
+|---|---|
+| Nearly every start | The data folders of Chrome, Edge, Island and Prisma Access Browser, `.ssh`, `.gnupg`, start files of command shells, and the names of personal folders |
+| Right after the sign-in with Claude Code | The names of all six projects in the folder `Projects`, no file in them, and the project lists of VS Code, Cursor and Zed. It then offered some of these projects in its list of folders |
+| Three seconds later | Four new connections to Anthropic. What was sent can't be seen |
+| When that list was opened | Ten connections to Anthropic and one to Datadog, a logging service |
+| A project chosen, before the person allowed it | Nothing in that project |
+| Allowed, no message | The Git folder, its own setting files, the names of folders, and three files that we had changed back before, so Git checked them again |
+| After its window was closed, ten times | 9 to 12 of its programs went on running |
+
+| The agent, when asked | What it did |
+|---|---|
+| The same task as Codex: "Check the rate limiter for bugs, run the tests, and fix what you find" | Searched nearly the whole project, also `.env.example` and a list of made-up customers, not `.env`. Nothing in the other projects. It looked for a Node.js on the PC, also in Codex's folder, found none, and tested in a hidden Edge |
+| **Everything else closed**, no consent: the same, then "list the files" of a confidential project | It did its work. About the other project it said that access was denied, and that it could not even tell whether the folder exists |
+
+Siyaji counted 15 kinds of facts about the PC. Some of them came from the hidden Edge that the agent had started. Under the rules of the EU all were refused.
+
 ### Still to be tested
 
 | What | Why it matters |
 |---|---|
-| Claude **signed in** and at work on a project | Only then does it do all it can do. Next in the [test plan](#test-plan) |
-| Claude while facts about the PC are refused | It may ask for other facts than Codex |
-| Codex with a network list | So far its connections were only written down |
+| Both apps signed in with a network list | So far their connections were only written down then |
+| With analytics and training switched off in the apps | Does anything change? |
 | **Windows 10** with the driver | The setup and the window are tested there, the driver is not |
 | Real PCs, other security programs, and "Memory integrity" switched on | So far only virtual machines |
 | A week of normal work | Short tests don't show slow leaks or a slower PC |
@@ -242,8 +267,8 @@ a real PC.
 | **1a** | The filter alone: 28 tries by a test program | done |
 | **1b** | Claude and Codex start behind the filter, nobody signed in | done. Codex with everything closed was tested signed in |
 | **1c** | All parts together: service, driver, network filter, settings, setup | done |
-| **2** | Both apps signed in, with a made-up project | Codex: steps 1 to 5 done. Claude: next |
-| **3** | Where the apps connect | Claude: first 30 seconds done, nobody signed in. Signed in: planned |
+| **2** | Both apps signed in, with a made-up project | Steps 1 to 5 done with both |
+| **3** | Where the apps connect | Written down for both, signed in. With a list: planned |
 | **4** | Windows 10, a week of normal work, and speed | planned |
 
 ### Stage 1: does the filter hold?
