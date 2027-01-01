@@ -578,7 +578,7 @@ impl App {
                 go = shield_button(ui, again, false);
             }
             if fix && button(ui, t("how-to-fix")) {
-                win::open("https://github.com/Alihkhawaher/siyaji#readme");
+                win::open("https://github.com/Alihkhawaher/siyaji#for-beta-testers");
             }
             if button(ui, t("details")) {
                 show = !show;

@@ -18,7 +18,7 @@ Tested so far with Claude.
 **[See it explained, with a live animation](https://alihkhawaher.github.io/siyaji/)**
 
 > [!WARNING]
-> **Early development. It doesn't protect your files yet.** The filter works in a virtual machine. There is a [test version](#install) to look at;
+> **Early development. It doesn't protect your files yet.** The filter works in a virtual machine. [Beta testers](#for-beta-testers) can try it there;
 > don't install it on a PC you need.
 
 > [!IMPORTANT]
@@ -29,7 +29,7 @@ Tested so far with Claude.
 > **It reduces the risk. It is not full protection.** See [Limits](#limits).
 
 **On this page:** [The problem](#the-problem) · [Protections](#protections) · [Test report: Claude and Codex](#test-report-claude-and-codex) ·
-[Test plan](#test-plan) · [How it works](#how-it-works) · [Limits](#limits) · [Install](#install) · [Main rules](#main-rules) · [Signing partners](#help-wanted-signing-partners) · [Build and test](#build-and-test) · [Sources](#sources)
+[Test plan](#test-plan) · [How it works](#how-it-works) · [Limits](#limits) · [Install](#install) · [For beta testers](#for-beta-testers) · [Main rules](#main-rules) · [Signing partners](#help-wanted-signing-partners) · [Build and test](#build-and-test) · [Sources](#sources)
 
 ## The problem
 
@@ -254,26 +254,68 @@ An app may stop working when a file it needs is closed. The log shows which one.
 
 ## Install
 
-**To look at it:** the [test version](https://github.com/Alihkhawaher/siyaji/releases) is one setup file that installs and removes everything. You
-can see the settings program and add apps, but **it does not protect your files**: its driver is not signed, so the setup leaves it out and says
-so. Use Windows Sandbox or a virtual machine.
-
-**To be protected:** not available yet. Normally, Windows loads a driver only with Microsoft's signature. For that, a registered organisation needs a paid certificate and somebody
-who may sign agreements with Microsoft. There are two ways to run it:
-
 | Way | For whom |
 |---|---|
-| **A signed release** | Everyone, once the project has a [signing partner](#help-wanted-signing-partners) |
-| **Windows test mode** | People who know what it means, and who build the driver and sign it with a test certificate of their own |
+| **A release signed by Microsoft** | Everyone. Not available yet: the project needs a [signing partner](#help-wanted-signing-partners) |
+| **The test version** | [Beta testers](#for-beta-testers), with Windows' test mode switched on |
 
-Before you think about test mode:
+Normally, Windows loads a driver only with Microsoft's signature. For that, a registered organisation needs a paid certificate and somebody
+who may sign agreements with Microsoft.
 
-- Turn it on with `bcdedit -set TESTSIGNING ON` as administrator and restart. `OFF` and a restart undo it.
-- Secure Boot must be off. With BitLocker, have your recovery key ready first.
-- Windows then loads **any** test-signed driver, not only this one. The whole PC is less safe.
-- The *Developer Mode* switch in Windows' settings is something else and doesn't help here.
+## For beta testers
 
-A driver runs inside Windows. A mistake in it can crash the PC.
+The [test version](https://github.com/Alihkhawaher/siyaji/releases) really protects files, but only while Windows runs in **test mode**. Windows
+then accepts drivers that Microsoft has not signed. Without test mode, the setup installs the rest and tells you that files are not protected.
+
+**Know this first**
+- Use a **virtual machine** with Windows 11 and take a snapshot, or a spare PC. Not your main PC, and not a work PC.
+- A driver runs inside Windows. A mistake in it can crash the PC. No person outside the project has reviewed this one yet.
+- In test mode Windows accepts **any** test-signed driver, not only this one. The whole PC is less safe until you switch it off.
+- Some games and video apps don't start in test mode.
+- Windows Sandbox is not enough: test mode needs a restart.
+
+**1. Prepare** (on a real PC)
+- If the drive is encrypted, save your [BitLocker recovery key](https://aka.ms/myrecoverykey) somewhere else first. Windows may ask for it after step 2.
+- Back up what you can't lose.
+
+**2. Switch off Secure Boot.** In a virtual machine it is a setting of the machine. On a PC: Settings > System > Recovery > Advanced startup >
+Restart now, then Troubleshoot > Advanced options > UEFI Firmware Settings.
+
+**3. Switch on test mode.** Open Terminal as administrator, run this, and restart:
+
+```
+bcdedit /set testsigning on
+```
+
+"Test Mode" now stands in the lower right corner of the desktop. If the command says that the value is protected by Secure Boot, go back to step 2.
+
+**4. Install.** Run the setup. It must end with: "Siyaji is installed. Files are protected for the apps that you add." If you installed it before you
+switched on test mode, run the setup again.
+
+**5. See it work.** In Terminal:
+
+```
+mkdir C:\SiyajiTest
+copy C:\Windows\System32\cmd.exe C:\SiyajiTest\test.exe
+echo made-up > C:\SiyajiTest-secret.txt
+```
+
+- Open Siyaji, add the app `C:\SiyajiTest\test.exe`, then start it and type `type C:\SiyajiTest-secret.txt`. It must say "Access is denied."
+- The same command in a normal Terminal must show `made-up`.
+- Siyaji's log must show the refused file.
+
+**6. Try it with your own apps**, and [tell us](https://github.com/Alihkhawaher/siyaji/issues) what happened: the app, your Windows version, what you did, and
+what you expected. Good news helps too. The log has names of your files in it, so look through it before you send any of it.
+
+**Undo everything**
+1. Settings > Apps > Siyaji > Uninstall.
+2. `bcdedit /set testsigning off` as administrator, and restart.
+3. Switch Secure Boot on again.
+
+**If Windows crashes:** start it in Safe Mode, open Terminal as administrator, run `sc.exe config pcbash-service start= disabled` and restart. The driver is
+then not loaded any more, and you can uninstall as usual. In a virtual machine, go back to the snapshot.
+
+The *Developer Mode* switch in Windows' settings is something else and doesn't help here.
 
 ## Main rules
 

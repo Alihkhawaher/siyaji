@@ -64,7 +64,7 @@ fn decide(signed: bool, trusted: bool, who: &str, test_mode: bool) -> Res<()> {
     if trusted && who == "Microsoft Windows Hardware Compatibility Publisher" || signed && test_mode {
         return Ok(());
     }
-    Err(if !signed { "this version's file filter is not signed, and Windows loads only signed ones." } else { "this version's file filter is not signed by Microsoft. Windows loads it only in its test mode, which is off." }.into())
+    Err(if !signed { "this version's file filter is not signed, and Windows loads only signed ones." } else { "this version's file filter is not signed by Microsoft. Windows loads it only in its test mode, which is off. Beta testers: switch test mode on, restart, and run this setup again. How: https://github.com/Alihkhawaher/siyaji#for-beta-testers" }.into())
 }
 
 fn file() -> PathBuf {
