@@ -168,7 +168,7 @@ which one it was. If the service is ended, the list stays in force.
 | Opens with everything else closed | yes, signed in, and its agent works in the allowed project. One of six starts without consent failed, we don't know why | yes, signed in, and its agent works in the allowed project |
 | It may open | its own folders, `.claude`, its temporary files, Windows, Program Files, and one project | the same, with `.codex` instead of `.claude` |
 | Works while facts about the PC are refused | yes, with the rules of the EU and of Saudi Arabia, and no consent | yes, with the rules of the EU and of Saudi Arabia, and no consent |
-| Opens with a network list | yes, with only `claude.ai` and `api.anthropic.com` | not tested yet |
+| Works with a network list | yes, signed in, with only `claude.ai` and `api.anthropic.com` | yes, signed in, with nine OpenAI addresses |
 
 **What Claude asked for and did not get.** Its first 30 seconds, nobody signed in, tested again on 1 January 2027:
 
@@ -244,11 +244,24 @@ Claude Desktop 20.12914.0 with Claude Code 2.1.358, 1 and 2 January 2027, the sa
 
 Siyaji counted 15 kinds of facts about the PC. Some of them came from the hidden Edge that the agent had started. Under the rules of the EU all were refused.
 
+### Both with a network list
+
+Each app was allowed its maker's addresses only, 2 January 2027. Both were signed in.
+
+| | Claude | Codex |
+|---|---|---|
+| The list alone, files and questions allowed | Opened, and its agent did a small task | The same |
+| The list, files closed, questions refused, no consent | The same | The same |
+| Refused, among others | Datadog, each time Claude Code started | Google, Cloudflare's and Sentry's error reports |
+| The agent runs `curl` for a site that isn't on the list | Siyaji refused it. Outside the fence, the same command got its answer | It got nothing, but Siyaji's log has no refusal. Probably Codex's own sandbox stopped it |
+
+**Write each name in full.** With `*.chatgpt.com`, 171 connections to OpenAI's own addresses were refused; with the full names, none. A star works only for names
+that Windows itself looks up, and ChatGPT looks them up by itself. The window of 0.1.3 doesn't say so yet.
+
 ### Still to be tested
 
 | What | Why it matters |
 |---|---|
-| Both apps signed in with a network list | So far their connections were only written down then |
 | With analytics and training switched off in the apps | Does anything change? |
 | **Windows 10** with the driver | The setup and the window are tested there, the driver is not |
 | Real PCs, other security programs, and "Memory integrity" switched on | So far only virtual machines |
@@ -268,7 +281,7 @@ a real PC.
 | **1b** | Claude and Codex start behind the filter, nobody signed in | done. Codex with everything closed was tested signed in |
 | **1c** | All parts together: service, driver, network filter, settings, setup | done |
 | **2** | Both apps signed in, with a made-up project | Steps 1 to 5 done with both |
-| **3** | Where the apps connect | Written down for both, signed in. With a list: planned |
+| **3** | Where the apps connect | done for both, signed in, also with a list |
 | **4** | Windows 10, a week of normal work, and speed | planned |
 
 ### Stage 1: does the filter hold?
@@ -370,6 +383,7 @@ For the rest you decide, because many honest services use another company's serv
 - it starts before the Siyaji service, right after Windows started;
 - it was already running when the list came. Then the same gaps count for what it starts. Start it again;
 - the other site shares its address with an allowed one. Windows' filter sees addresses, not names;
+- it is in monitor mode. Then its list refuses nothing either;
 - it puts data into the name that it looks up, or hands it to another program on your PC, such as a proxy or VPN program.
 
 **An app can still learn facts about your PC when**
