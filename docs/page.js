@@ -8,11 +8,11 @@
 
   // the film's words in Arabic (ar.html); a word that is missing here stays English
   const AR = document.documentElement.lang === 'ar', WORDS = {
-    'Today': 'اليوم', 'An AI app runs as you.': 'تطبيق الذكاء الاصطناعي يعمل باسمك.', 'So it can open everything that you can: documents, photos, keys, other programs.': 'لذلك يستطيع فتح كل ما تفتحه أنت: المستندات والصور والمفاتيح والبرامج الأخرى.',
-    'The fence': 'السياج', 'pcbash puts a fence around it.': 'يضع pcbash سياجًا حوله.', 'The app gets its own folders and the project you choose. Everything else is closed.': 'يحصل التطبيق على مجلداته والمشروع الذي تختاره. وكل ما عدا ذلك مغلق.',
+    'Today': 'اليوم', 'An AI app runs as you.': 'تطبيق الذكاء الاصطناعي يعمل باسمك.', 'So it can open everything that you can: documents, photos, keys, other programs\' data.': 'لذلك يستطيع فتح كل ما تستطيع أنت فتحه: المستندات والصور والمفاتيح وبيانات البرامج الأخرى.',
+    'The fence': 'السياج', 'Siyaji puts a fence around it.': 'يضع «سياجي» سياجًا حوله.', 'The app gets its own folders, Windows\' folders and the project you choose. Everything else is closed.': 'يحصل التطبيق على مجلداته ومجلدات ويندوز والمشروع الذي تختاره. وكل ما عدا ذلك مغلق.',
     'Refused': 'رُفض', 'It asks. It is told no.': 'يطلب، فيُقال له: لا.', 'Nothing is faked: the app gets "access denied", and the log gets a line.': 'لا شيء مزوّر: يتلقى التطبيق «تم رفض الوصول»، ويُضاف سطر إلى السجل.',
-    'You choose': 'أنت تختار', 'Not sure what it needs? Watch first.': 'لا تعرف ما يحتاجه؟ راقب أولًا.', 'Monitor mode refuses nothing and shows what the app asked for. Then you decide.': 'وضع المراقبة لا يرفض شيئًا، ويبيّن ما طلبه التطبيق. ثم تقرر أنت.',
-    'Addresses': 'العناوين', 'Next: where does it connect?': 'بعد ذلك: بماذا يتصل؟', 'Being built: an address can look like the maker\'s and lead to another company.': 'قيد الإنشاء: قد يبدو العنوان تابعًا للشركة المصنّعة، ويؤدي إلى شركة أخرى.',
+    'You choose': 'أنت تختار', 'An app doesn\'t start? Watch what it needs.': 'التطبيق لا يبدأ؟ راقب ما يحتاجه.', 'Monitor mode refuses nothing and shows what the app asked for. Then you decide.': 'وضع المراقبة لا يرفض شيئًا، ويبيّن ما طلبه التطبيق. ثم تقرر أنت.',
+    'Addresses': 'العناوين', 'Next: where does it connect?': 'بعد ذلك: بماذا يتصل؟', 'Not released yet: an address can look like the maker\'s and lead to another company.': 'لم يصدر بعد: قد يبدو العنوان تابعًا للشركة المصنّعة، ويؤدي إلى شركة أخرى.',
     'Done': 'النهاية', 'Your AI app works. Your files stay yours.': 'تطبيقك يعمل. وملفاتك تبقى لك.', 'It reduces the risk. It is not full protection.': 'يقلّل الخطر، وليس حماية كاملة.',
     'Your project': 'مشروعك', 'you chose this': 'أنت اخترته', 'Its own folder': 'مجلده الخاص', 'settings, sign-in': 'الإعدادات والدخول', 'Documents': 'المستندات', 'contracts, taxes': 'عقود وضرائب', 'Photos': 'الصور', 'family': 'العائلة',
     'SSH keys': 'مفاتيح SSH', 'doors to your servers': 'أبواب خوادمك', 'Browser data': 'بيانات المتصفح', 'history, sign-ins': 'السجل والدخول', 'Other drives': 'أقراص أخرى', 'backups, clients': 'نسخ وعملاء',
@@ -22,11 +22,11 @@
   const w = s => AR && WORDS[s] || s;
 
   const CHAPTERS = [
-    ['Today', 7.5, 'An AI app runs as you.', 'So it can open everything that you can: documents, photos, keys, other programs.'],
-    ['The fence', 7, 'pcbash puts a fence around it.', 'The app gets its own folders and the project you choose. Everything else is closed.'],
+    ['Today', 7.5, 'An AI app runs as you.', 'So it can open everything that you can: documents, photos, keys, other programs\' data.'],
+    ['The fence', 7, 'Siyaji puts a fence around it.', 'The app gets its own folders, Windows\' folders and the project you choose. Everything else is closed.'],
     ['Refused', 8.5, 'It asks. It is told no.', 'Nothing is faked: the app gets "access denied", and the log gets a line.'],
-    ['You choose', 8, 'Not sure what it needs? Watch first.', 'Monitor mode refuses nothing and shows what the app asked for. Then you decide.'],
-    ['Addresses', 8.5, 'Next: where does it connect?', 'Being built: an address can look like the maker\'s and lead to another company.'],
+    ['You choose', 8, 'An app doesn\'t start? Watch what it needs.', 'Monitor mode refuses nothing and shows what the app asked for. Then you decide.'],
+    ['Addresses', 8.5, 'Next: where does it connect?', 'Not released yet: an address can look like the maker\'s and lead to another company.'],
     ['Done', 6, 'Your AI app works. Your files stay yours.', 'It reduces the risk. It is not full protection.']].map(([c, long, b, s]) => [w(c), long, w(b), w(s)]);
   const END = CHAPTERS.length - 1;
 

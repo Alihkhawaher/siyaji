@@ -1,18 +1,21 @@
-# pcbash
+# Siyaji
 
 **English** · [العربية](README.ar.md)
 
-**Let AI desktop apps work on your PC without letting them look through your files.**
+**Your fence. Apps stay outside unless you let them in.**
 
-pcbash puts a fence around an app. The app opens only what you allow. Everything else is refused and written to a log that stays on your
+Siyaji (سياجي) is Arabic for "my fence". Think of the fence around your house: nobody comes in unless you let them. Whoever tries is refused, and
+the log shows who it was.
+
+Siyaji puts a fence around an app. The app opens only what you allow. Everything else is refused and written to a log that stays on your
 PC.
 
 **It works with any Windows app, not only AI apps.** Nothing in the filter is made for Claude or Codex; they are only the reason it was made.
 Tested so far with Claude.
 
-[![An AI app inside a fence: the project is open to it, documents, photos, keys and other drives are closed](docs/pictures/share.png)](https://alihkhawaher.github.io/pcbash/)
+[![An AI app inside a fence: the project is open to it, documents, photos, keys and other drives are closed](docs/pictures/share.png)](https://alihkhawaher.github.io/siyaji/)
 
-**[See it explained, with a live animation](https://alihkhawaher.github.io/pcbash/)**
+**[See it explained, with a live animation](https://alihkhawaher.github.io/siyaji/)**
 
 > [!WARNING]
 > **Early development, not usable yet.** The file filter works in a virtual machine. Don't install it on a PC you need.
@@ -45,7 +48,7 @@ In December 2026 two things became known:
 - **The Codex desktop app** sent code changes to OpenAI, also with analytics switched off. Testers showed it on macOS and Linux. OpenAI
   reportedly called it a bug and switched it off.
 
-Experts disagree on whether that is "spyware". pcbash doesn't need to settle it: an app should not be *able* to read your private files unless
+Experts disagree on whether that is "spyware". Siyaji doesn't need to settle it: an app should not be *able* to read your private files unless
 you hand them over, whatever its maker intends and whatever the next update does.
 
 ## Protections
@@ -56,21 +59,23 @@ you hand them over, whatever its maker intends and whatever the next update does
 | **Never folders** | Always closed, also inside an allowed folder | works in tests |
 | **Monitor mode** | Refuses nothing and writes down what the app asks for, so you can choose | works in tests |
 | **Log** | Every refusal, kept on your PC | works in tests |
-| **Network filter** | A list of allowed addresses per app, for example only OpenAI for Codex | being built |
-| **Resolver check** | Finds addresses that look like the maker's but lead to another company ([example](#example-an-address-that-leads-somewhere-else)) | being built |
-| **Settings program** | Add apps, choose folders, read the log | being built |
-| **"Worth a look"** | Marks unusual requests in the log. A hint, not proof | being built |
-| **Notifications** | Only if you want them, per app | being built |
-| **Run in sandbox** | Right-click a program to start it fenced in | being built |
-| **`pcbash` command** | The agent's way to your projects, outside the fence | being built |
-| **Installer** | Installs and removes everything | being built |
+| **Network filter** | A list of allowed addresses per app, for example only OpenAI for Codex | first version |
+| **Resolver check** | Finds addresses that look like the maker's but lead to another company ([example](#example-an-address-that-leads-somewhere-else)) | first version |
+| **Settings program** | Add apps, choose folders, read the log | first version |
+| **"Worth a look"** | Marks unusual requests in the log. A hint, not proof | first version |
+| **Notifications** | Only if you want them, per app | first version |
+| **Run in sandbox** | Right-click a program to start it fenced in | first version |
+| **`pcbash` command** | The agent's way to your projects, outside the fence | first version |
+| **Installer** | Installs and removes everything | first version |
+
+"First version" means: it works on its own, but isn't joined with the other parts or released yet.
 
 **What it will never do:**
 
 - **Fake anything.** The app sees your real PC and is told "access denied".
 - **Change the apps**, their files or their network traffic.
 - **Get around a security check of your account.** Hardware details stay readable on purpose.
-- **Send anything anywhere.** pcbash has no telemetry.
+- **Send anything anywhere.** Siyaji has no telemetry.
 
 ## Test report: Claude and Codex
 
@@ -94,8 +99,8 @@ There was no crash, with Windows' own driver checker switched on.
 
 | | Claude Desktop 20.10192.1 | Codex desktop 26.1218.14179.0 |
 |---|---|---|
-| Opens in monitor mode | yes | being tested |
-| Opens with everything else closed | yes | being tested |
+| Opens in monitor mode | yes | yes, the version from the Microsoft Store |
+| Opens with everything else closed | yes | not tested yet |
 | It may open | its own folders, its temporary files, Windows, Program Files | |
 
 **What Claude asked for and did not get**, in its first 30 seconds:
@@ -122,7 +127,7 @@ a real PC.
 | Stage | What | State |
 |---|---|---|
 | **1a** | The filter alone: 28 tries by a test program | done |
-| **1b** | Claude and Codex start behind the filter, nobody signed in | Claude done, Codex running |
+| **1b** | Claude and Codex start behind the filter, nobody signed in | Claude done. Codex: monitor mode done, everything closed still to come |
 | **2** | Both apps signed in, with a made-up project | being prepared |
 | **3** | Where the apps connect | planned, needs the network filter |
 | **4** | Windows 10, a week of normal work, and speed | planned |
@@ -171,7 +176,7 @@ Each app is compared with a **control**: the same steps in the same project with
 ### What these tests can't show
 
 - The log shows that an app **asked to open** a file, not that it read all of it, kept it or sent it. Stage 3 will show where it connects, but
-  not what is inside: that is encrypted, and pcbash doesn't open it.
+  not what is inside: that is encrypted, and Siyaji doesn't open it.
 - An app can behave differently in a virtual machine, for another account, or after an update. The results are for the versions named in the
   [report](#test-report-claude-and-codex).
 - An agent reads files because it was asked to work. That alone is nothing bad.
@@ -197,7 +202,7 @@ Claude Desktop contains an address that looks like Anthropic's own:
 
 ```
 s-cdn.anthropic.com  ──►  b-0.hexagon-cdn.com  ──►  34.54.194.141
-looks like Anthropic      another company's name
+looks like Anthropic      a different name
 ```
 
 Check it yourself with `nslookup s-cdn.anthropic.com`. This was the answer on 1 January 2027; it can change.
@@ -219,7 +224,7 @@ For the rest you decide, because many honest services use another company's serv
 - it uses the `pcbash` command, which does not check who calls it;
 - it runs with administrator rights, because then it can change the rules.
 
-**pcbash does not**
+**Siyaji does not**
 - hide hardware details, account names, running programs or open ports;
 - see what an app sends to an address it is allowed to use;
 - keep back what an agent reads for a task: that goes to the AI's maker. Keep secrets out of its projects.
@@ -228,7 +233,8 @@ An app may stop working when a file it needs is closed. The log shows which one.
 
 ## Install
 
-Not available yet. Windows loads a driver only with Microsoft's signature, and that needs a registered company with a paid certificate. There are two ways:
+Not available yet. Normally, Windows loads a driver only with Microsoft's signature. For that, a registered organisation needs a paid certificate and somebody
+who may sign agreements with Microsoft. There are two ways to run it:
 
 | Way | For whom |
 |---|---|
@@ -246,7 +252,7 @@ A driver runs inside Windows. A mistake in it can crash the PC.
 
 ## Main rules
 
-1. **The community comes first.** pcbash exists for the people who use it. Every decision is made for their benefit.
+1. **The community comes first.** Siyaji exists for the people who use it. Every decision is made for their benefit.
 2. **No company or organisation has a say in it.** None can take the project down, lock it or decide what changes, whether it helps or not.
    Like everyone else, it can suggest something in an issue.
 3. **Help is given without expecting anything in return:** no ownership, no influence, no special version and no advertising.
@@ -256,7 +262,7 @@ source under the same licence.
 
 ## Help wanted: signing partners
 
-pcbash is open source and supported by its community. The code is here for everyone. What's missing are partners who **sign the filter and
+Siyaji is open source and supported by its community. The code is here for everyone. What's missing are partners who **sign the filter and
 the programs in their own name and take responsibility for what they sign**. The [main rules](#main-rules) apply: you help the community, and expect nothing in return.
 
 **We are not asking for money.** The project takes no donations. The partner pays any costs, such as the certificate, directly to the
@@ -274,7 +280,7 @@ for the long term (a "steward"). If you already sign Windows drivers, most of th
 | Reviews the code and builds it from the public source | Fixes what the review and the tests find |
 | Puts the driver through Microsoft's tests and submits it | Supplies the tests and answers questions |
 | Signs the driver, the programs and the installer | Writes the release notes and the documentation |
-| Is the publisher Windows shows, and decides about its own signature, nothing else | Decides what pcbash does, and says openly who signs it |
+| Is the publisher Windows shows, and decides about its own signature, nothing else | Decides what Siyaji does, and says openly who signs it |
 
 **Nobody may hold up a fix.** When a new problem appears, users need the repair, not a waiting line. So:
 - **Anyone who can sign it may sign it.** There is no limit, no chosen partner and no exclusive right. Each can sign any release alone, so if
@@ -286,7 +292,7 @@ for the long term (a "steward"). If you already sign Windows drivers, most of th
   differently" is not a reason.
 - **Only the driver waits for a partner.** It stays small and seldom changes. Fixes in the programs, rules and lists come out without one. At
   worst, Windows shows a warning about an unknown publisher, or on some PCs blocks the program until it is signed.
-- **No partner is built in.** pcbash never checks which partner signed it.
+- **No partner is built in.** Siyaji never checks which partner signed it.
 
 **What we promise**
 - You sign only what you built and checked yourself. You can refuse to sign a fault, and you can leave at any time.
@@ -297,12 +303,14 @@ for the long term (a "steward"). If you already sign Windows drivers, most of th
 **Be aware:** a driver runs inside Windows, so a mistake can crash PCs, and your name is on it. The project is at an early stage and there is
 nothing to sign today. We ask now because registration, review and Microsoft's tests take time.
 
-**Interested?** [Open an issue](https://github.com/Alihkhawaher/pcbash/issues) with the title "Signing partner". Say who you are and whether you have signed Windows drivers
+**Interested?** [Open an issue](https://github.com/Alihkhawaher/siyaji/issues) with the title "Signing partner". Say who you are and whether you have signed Windows drivers
 before. Issues are public, so leave out private details.
 
 **No company?** You can still help: review the driver, test it in a virtual machine, or tell an organisation that might fit.
 
 ## Build and test
+
+The project was called `pcbash` until 1 January 2027. That is still the name of its command, and of the programs and files in the code.
 
 You need Rust (stable, MSVC), Visual Studio 2022 with the C++ tools, and the Windows SDK 10.0.26100.
 
@@ -352,7 +360,7 @@ Windows structure the driver uses with Microsoft's own headers.
 
 </details>
 
-Read between 31 December 2026 and 1 January 2027. The story is new, so details may change. pcbash is not connected to Anthropic or OpenAI.
+Read between 31 December 2026 and 1 January 2027. The story is new, so details may change. Siyaji is not connected to Anthropic or OpenAI.
 
 ## Licence
 

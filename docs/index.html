@@ -3,44 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pcbash: a fence around AI desktop apps on Windows</title>
-<meta name="description" content="pcbash lets AI desktop apps such as Claude and Codex work on your PC without letting them look through your files. Open source, early development.">
-<meta property="og:title" content="pcbash: a fence around AI desktop apps">
+<title>Siyaji: a fence around AI desktop apps on Windows</title>
+<meta name="description" content="Siyaji lets AI desktop apps such as Claude and Codex work on your PC without letting them look through your files. Open source, early development.">
+<meta property="og:title" content="Siyaji: a fence around AI desktop apps">
 <meta property="og:description" content="Let AI desktop apps work on your PC without letting them look through your files.">
-<meta property="og:image" content="https://alihkhawaher.github.io/pcbash/pictures/share.png">
+<meta property="og:image" content="https://alihkhawaher.github.io/siyaji/pictures/share.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#14191C">
-<link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/pcbash/">
-<link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/pcbash/ar.html">
+<link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/">
+<link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="page.css">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#start"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H14V14H2Z"/><circle class="dot" cx="8" cy="8" r="2.5"/></svg>pcbash</a>
+  <a class="brand" href="#start"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H14V14H2Z"/><circle class="dot" cx="8" cy="8" r="2.5"/></svg>Siyaji</a>
   <nav aria-label="Page">
     <a href="#film">See it work</a><a href="#protections">Protections</a><a href="#tests">Tests</a><a href="#limits">Limits</a><a href="#partner">Help wanted</a>
   </nav>
   <a class="lang" href="ar.html" lang="ar" hreflang="ar">العربية</a>
-  <a class="button small" href="https://github.com/Alihkhawaher/pcbash">GitHub</a>
+  <a class="button small" href="https://github.com/Alihkhawaher/siyaji">GitHub</a>
 </header>
 
 <main id="start">
   <section class="hero">
     <h1>Your AI app works.<br>Your files stay yours.</h1>
-    <p class="lead">pcbash puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
-    <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/pcbash">Read the code</a></p>
+    <p class="lead">Siyaji is Arabic for "my fence". Like the one around your house: nobody comes in unless you let them. It puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
+    <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji">Read the code</a></p>
     <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> The file filter works in tests. It is not ready to install yet.</p>
   </section>
 
   <!-- the film: page.js draws every moment of it from its time; no video -->
-  <section class="film" id="film" aria-label="How pcbash works, an animated explanation">
+  <section class="film" id="film" aria-label="How Siyaji works, an animated explanation">
     <div class="stage" tabindex="-1">
       <canvas class="sky" aria-hidden="true"></canvas>
       <div class="says" aria-live="off"></div>
       <div class="world" aria-hidden="true">
         <svg class="rays"></svg>
-        <div class="fence"><svg viewBox="0 0 330 254"><rect x="2" y="2" width="326" height="250" rx="14"/></svg><em>pcbash</em></div>
+        <div class="fence"><svg viewBox="0 0 330 254"><rect x="2" y="2" width="326" height="250" rx="14"/></svg><em>Siyaji</em></div>
         <div class="app"><div class="bar"><i></i><i></i><i></i><b>AI desktop app</b></div>
           <div class="body"><p class="you">Fix the price list on my page</p><p class="it"><span></span></p></div></div>
         <div class="files"></div>
@@ -68,7 +68,7 @@
       <h2>Why</h2>
       <p>An AI coding app has two parts: the <b>agent</b>, which changes files because you asked it to, and the <b>app</b> around it, which also runs its maker's own background code. On Windows both can open everything that you can.</p>
       <p>In December 2026 a hidden device check in Claude Desktop became known, and code changes sent by the Codex app with analytics switched off. Anthropic calls the first a fraud prevention test that was broader than needed, and removed it. OpenAI reportedly calls the second a bug, and switched it off.</p>
-      <p>pcbash takes no side. An app should not be <em>able</em> to look through your private files unless you hand them over. <a href="https://github.com/Alihkhawaher/pcbash#sources">All sources</a></p>
+      <p>Siyaji takes no side. An app should not be <em>able</em> to look through your private files unless you hand them over. <a href="https://github.com/Alihkhawaher/siyaji#sources">All sources</a></p>
     </div>
     <figure>
       <img src="pictures/claude-fenced.png" width="600" height="599" alt="The Claude app's welcome window, open and working behind the filter" loading="lazy">
@@ -83,10 +83,10 @@
       <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Monitor mode</h3><p>Refuses nothing and writes down what the app asks for. Then you choose.</p><span class="badge ok">Works in tests</span></li>
       <li><h3>Log</h3><p>Every refusal: when, which program, which file. It never leaves your PC.</p><span class="badge ok">Works in tests</span></li>
-      <li><h3>Network filter</h3><p>A list of allowed addresses per app. For example, Codex may connect only to OpenAI.</p><span class="badge soon">Being built</span></li>
-      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">Being built</span></li>
-      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge soon">Being built</span></li>
-      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge soon">Being built</span></li>
+      <li><h3>Network filter</h3><p>A list of allowed addresses per app. For example, a rule that lets Codex connect only to OpenAI.</p><span class="badge soon">First version, not released</span></li>
+      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company.</p><span class="badge soon">First version, not released</span></li>
+      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge soon">First version, not released</span></li>
+      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge soon">First version, not released</span></li>
     </ul>
     <div class="promise">
       <h3>What it will never do</h3>
@@ -96,7 +96,7 @@
 
   <section id="tests">
     <h2>What the tests showed</h2>
-    <p class="numbers"><span><b data-count="28">28</b> ways to reach a secret file or use a folder</span><span><b>0</b> wrong answers with the filter on</span><span><b>28</b> open again when it is removed</span></p>
+    <p class="numbers"><span><b data-count="28">28</b> ways to reach a secret file or use a folder</span><span><b>0</b> wrong results with the filter on</span><span><b>28</b> open again when it is removed</span></p>
     <div class="asked">
       <h3>What Claude asked for in its first 30 seconds, and did not get</h3>
       <table>
@@ -109,13 +109,13 @@
         </tbody>
       </table>
       <p><b>This is not proof of spying.</b> The log shows what an app asked to open, not that it read or sent anything. The app opened without all of it.</p>
-      <p class="small">1 January 2027, Claude Desktop 20.10192.1, a Windows 11 virtual machine with made-up files, not signed in. Codex is being tested.</p>
+      <p class="small">1 January 2027, Claude Desktop 20.10192.1, a Windows 11 virtual machine with made-up files, not signed in. Codex from the Microsoft Store also opens in monitor mode. With everything else closed it is not tested yet.</p>
     </div>
   </section>
 
   <section id="resolver">
     <h2>An address that leads somewhere else</h2>
-    <div class="leads"><div><code>s-cdn.anthropic.com</code><small>looks like Anthropic</small></div><span aria-hidden="true">→</span><div><code>b-0.hexagon-cdn.com</code><small>another company's name</small></div></div>
+    <div class="leads"><div><code>s-cdn.anthropic.com</code><small>looks like Anthropic</small></div><span aria-hidden="true">→</span><div><code>b-0.hexagon-cdn.com</code><small>a different name</small></div></div>
     <p>This name is in Claude Desktop. Check it with <code>nslookup s-cdn.anthropic.com</code>. Saved files of one user show a script of Sift, an anti-fraud company, loaded from it. Anthropic names Sift as a supplier, but the address doesn't show it. The resolver check follows each name to its end and tells you. Another company is not always a tracker: you decide.</p>
   </section>
 
@@ -128,13 +128,13 @@
       <li>What an agent reads for a task goes to the AI's maker. Keep secrets out of its projects.</li>
       <li>Windows loads a driver only with Microsoft's signature, which this project doesn't have yet.</li>
     </ul>
-    <p class="go"><a class="button" href="https://github.com/Alihkhawaher/pcbash">See it on GitHub</a><a class="button plain" href="https://github.com/Alihkhawaher/pcbash/issues">Ask or report</a></p>
+    <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji">See it on GitHub</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji/issues">Ask or report</a></p>
   </section>
 
   <section id="rules">
     <h2>Three main rules</h2>
     <ul class="plainlist">
-      <li><b>The community comes first.</b> Every decision is made for the people who use pcbash.</li>
+      <li><b>The community comes first.</b> Every decision is made for the people who use Siyaji.</li>
       <li><b>No company or organisation has a say in it.</b> None can take it down, lock it or decide what changes, whether it helps or not.</li>
       <li><b>Help is given without expecting anything in return.</b></li>
     </ul>
@@ -142,19 +142,19 @@
 
   <section id="partner">
     <h2>Help wanted: people who can sign it</h2>
-    <p>pcbash is open source and supported by its community. What's missing are companies, foundations or other registered organisations that sign the filter and the programs in their own name and take responsibility for what they sign.</p>
+    <p>Siyaji is open source and supported by its community. What's missing are companies, foundations or other registered organisations that sign the filter and the programs in their own name and take responsibility for what they sign.</p>
     <ul class="plainlist">
-      <li><b>Open to anyone who can sign it.</b> No limit, no exclusive right, no permission needed. The more independent partners there are, the harder it is to put pressure on all of them.</li>
+      <li><b>Open to anyone who can sign it.</b> No limit, no exclusive right, no permission from us needed. The more independent partners there are, the harder it is to put pressure on all of them.</li>
       <li><b>We are not asking for money.</b> The project takes no donations. The partner pays any costs directly to the company that charges them.</li>
       <li>You sign only what you built and checked yourself, and you decide about your own signature, nothing else. The project goes on without it.</li>
       <li><b>Nobody may hold up a fix.</b> Only the driver waits for a signing partner; fixes in the programs don't.</li>
       <li>Your certificate stays with you. We will never ask for it.</li>
       <li>It's early and there is nothing to sign today. We ask now because Microsoft's steps take time.</li>
     </ul>
-    <p class="go"><a class="button" href="https://github.com/Alihkhawaher/pcbash#help-wanted-signing-partners">What it involves</a></p>
+    <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji#help-wanted-signing-partners">What it involves</a></p>
   </section>
 </main>
-<footer><p>pcbash is open source (GPL-3.0) and not commercial. It is not connected to Anthropic or OpenAI. This page sets no cookies and loads nothing from other sites.</p></footer>
+<footer><p>Siyaji is open source (GPL-3.0) and not commercial. It is not connected to Anthropic or OpenAI. This page sets no cookies and loads nothing from other sites.</p></footer>
 <script src="page.js"></script>
 </body>
 </html>
