@@ -510,6 +510,8 @@ Windows structure the driver uses with Microsoft's own headers.
 <summary><b>Claude</b></summary>
 
 - Anthropic: [Removing a fraud prevention test from Claude](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude)
+- Anthropic: [Chat titles and location data shared with Sift by mistake](https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider): for two and a half years, June 2024 to December 2026, in Claude on the web and Claude Desktop; whole chats were not sent
+- Business Insider: [Anthropic "unintentionally" sent user data to an outside firm](https://www.businessinsider.com/anthropic-collected-sent-user-data-to-vendor-for-2-years-2026-12)
 - MacRumors: [Anthropic pulls Claude "spyware" that scanned user devices](https://www.macrumors.com/2026/12/29/anthropic-removes-claude-spyware/)
 - Decrypt: [Users find "spyware" in Claude Desktop, Anthropic calls it a test](https://decrypt.co/385700/claude-desktop-spyware-keystrokes-scan-pc-anthropic)
 - LiteLoaderCC: [analysis of the program](https://github.com/LiteLoaderCC/claude-risk-control-report/blob/main/README.en.md)

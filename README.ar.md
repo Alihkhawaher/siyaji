@@ -479,6 +479,8 @@ Microsoft نفسها.
 قُرئت المصادر بين 31 ديسمبر 2026 و1 يناير 2027، وكلها تقريبًا بالإنجليزية. القائمة الكاملة في [النسخة الإنجليزية](README.md#sources). أهمها:
 
 - بيان Anthropic: [إزالة اختبار منع الاحتيال من Claude](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude)
+- بيان Anthropic: [إرسال عناوين المحادثات وبيانات الموقع إلى Sift عن طريق الخطأ](https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider)، سنتين ونصفًا، من يونيو 2024 إلى ديسمبر 2026، في Claude على الويب وClaude Desktop؛ ولم تُرسل المحادثات الكاملة
+- موقع Business Insider: [قالت Anthropic إنها أرسلت بيانات المستخدمين إلى شركة خارجية من دون قصد](https://www.businessinsider.com/anthropic-collected-sent-user-data-to-vendor-for-2-years-2026-12)
 - تحليل Patrick Wardle على Mac، وهو لا يسميه برنامج تجسس: [Objective-See](https://objective-see.org/blog/blog_0x8B.html)
 - بلاغ على GitHub: [تطبيق Codex يرسل تغييرات Git](https://github.com/openai/codex/issues/71902)
 - جواب OpenAI، نقلًا عن مصدر ثانوي: [mlq.ai](https://mlq.ai/news/openai-confirms-june-bug-caused-codex-app-to-upload-local-code-changes-disables-feature/)
