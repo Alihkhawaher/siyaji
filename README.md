@@ -229,7 +229,7 @@ Claude Desktop 20.12914.0 with Claude Code 2.1.358, 1 and 2 January 2027, the sa
 
 | The app, by itself | What it asked for |
 |---|---|
-| Nearly every start | The data folders of Chrome, Edge, Island and Prisma Access Browser, `.ssh`, `.gnupg`, start files of command shells, and the names of personal folders |
+| Each of ten starts | The data folders of Chrome, Edge, Island and Prisma Access Browser, `.ssh`, `.gnupg`, start files of command shells, and the names of personal folders |
 | Right after the sign-in with Claude Code | The names of all six projects in the folder `Projects`, no file in them, and the project lists of VS Code, Cursor and Zed. It then offered some of these projects in its list of folders |
 | Three seconds later | Four new connections to Anthropic. What was sent can't be seen |
 | When that list was opened | Ten connections to Anthropic and one to Datadog, a logging service |
