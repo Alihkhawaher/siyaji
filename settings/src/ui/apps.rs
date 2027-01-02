@@ -87,11 +87,18 @@ impl App {
     }
 
     /// Places that the app asked for and that have no answer yet, without those on the way to others.
-    pub fn open_questions(&self, a: &Value) -> Vec<Ask> {
+    pub fn open_questions(&self, a: &Value) -> Arc<Vec<Ask>> {
         let id = rules::id(a);
         let done: Vec<String> = rules::folders(a).into_iter().map(|x| x.0).chain(rules::never(a)).chain(rules::closed(a)).collect();
-        let mut list = crate::places::asked(self.known.lines.iter().filter(|l| l.app == id), &self.env, &done);
+        // asked for with every picture of the window, but worked out only when the log or an answer is new
+        let key = (self.work.made, done);
+        if let Some((_, list)) = self.questions.borrow().get(&id).filter(|q| q.0 == key) {
+            return list.clone();
+        }
+        let mut list = self.asked_once.get(&id).map_or(vec![], |o| crate::places::unanswered(o, &self.env, &key.1));
         list.retain(|x| x.place.group < 6);
+        let list = Arc::new(list);
+        self.questions.borrow_mut().insert(id, (key, list.clone()));
         list
     }
 
@@ -156,8 +163,14 @@ impl App {
             }, |ui| {
                 ui.add(egui::Label::new(bold(rules::name(a), theme::BODY)).truncate());
                 ui.horizontal(|ui| {
-                    ui.add(egui::Label::new(RichText::new(&text).color(l.soft)).truncate()).on_hover_text(&text);
-                    if rules::mode(a) == Mode::Monitor && !self.open_questions(a).is_empty() && link(ui, t("choose-allow")) {
+                    let choose = rules::mode(a) == Mode::Monitor && !self.open_questions(a).is_empty();
+                    // the text gives way, not the link: a long one pushed it under the sign
+                    let link_room = if choose { egui::WidgetText::from(t("choose-allow")).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x + 16.0 } else { 0.0 };
+                    ui.scope(|ui| {
+                        ui.set_max_width((ui.available_width() - link_room).max(40.0));
+                        ui.add(egui::Label::new(RichText::new(&text).color(l.soft)).truncate()).on_hover_text(&text);
+                    });
+                    if choose && link(ui, t("choose-allow")) {
                         go = Some(Page::Asked(id, false));
                     }
                 });
@@ -211,8 +224,12 @@ impl App {
             }
         } else {
             say(ui, text);
-            ui.add_space(16.0);
+            ui.add_space(8.0);
         }
+        if button(ui, t("open-timeline")) {
+            return self.go(Page::Timeline(id));
+        }
+        ui.add_space(16.0);
 
         ui.label(bold(t("what-it-does"), HEADING));
         ui.add_space(4.0);

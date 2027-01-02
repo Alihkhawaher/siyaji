@@ -56,13 +56,14 @@ pub fn choose(folder: bool, title: &str) -> Option<PathBuf> {
     }
 }
 
-/// Where to save a text file.
+/// Where to save a file. Its ending is added if the user types a name without one.
 pub fn choose_save(title: &str, name: &str) -> Option<PathBuf> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         d.SetTitle(&HSTRING::from(title)).ok()?;
         d.SetFileName(&HSTRING::from(name)).ok()?;
+        d.SetDefaultExtension(&HSTRING::from(name.rsplit('.').next().unwrap_or(""))).ok()?;
         d.Show(front_window()).ok()?;
         path_of(&d.GetResult().ok()?)
     }
@@ -159,6 +160,14 @@ pub fn open(what: &str) {
     unsafe {
         ShellExecuteW(None, w!("open"), &HSTRING::from(what), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
     }
+}
+
+/// Opens the folder of this file in Explorer, with the file chosen.
+pub fn show_in_folder(file: &std::path::Path) {
+    use std::os::windows::process::CommandExt;
+    let explorer = std::env::var("SystemRoot").unwrap_or("C:\\Windows".into()) + "\\explorer.exe";
+    // Explorer has rules of its own for this, so the name can't be quoted as a whole; no file name can have a quote in it
+    let _ = std::process::Command::new(explorer).raw_arg(format!("/select,\"{}\"", file.display())).spawn();
 }
 
 /// Starts the service again; Windows asks for permission.

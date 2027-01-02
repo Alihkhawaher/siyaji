@@ -2,7 +2,7 @@
 # pcbash.exe (the command) and pcbash-service.exe (the service, the tray and the setup).
 [package]
 name = "pcbash"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 publish = false
 build = "build.rs"

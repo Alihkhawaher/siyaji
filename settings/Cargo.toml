@@ -2,7 +2,7 @@
 # It talks only to the service's pipe (docs/DESIGN.md). Its own crate, so the window's big libraries stay out of the service.
 [package]
 name = "pcbash-settings"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false

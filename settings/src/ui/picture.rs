@@ -11,8 +11,65 @@ pub fn draw(start: Start, size: [f32; 2], scale: f32) -> Vec<u8> {
     let mut app = App::new(&ctx, Start { demo: true, scale: Some(start.scale.unwrap_or(1.0)), ..start });
     render(&ctx, size, scale, |ui| {
         app.draw(ui);
-        app.known.caught_up || app.known.status.as_ref().is_some_and(|s| s.is_err())
+        !app.still_reading() || app.known.status.as_ref().is_some_and(|s| s.is_err())
     })
+}
+
+/// The made-up day, or a long log, saved as a report.
+pub fn report(state: &str, short: bool) -> String {
+    let ctx = egui::Context::default();
+    let mut app = App::new(&ctx, Start { demo: true, page: "timeline".into(), state: state.into(), scale: Some(1.0), ..Default::default() });
+    render(&ctx, [1000.0, 860.0], 1.0, |ui| {
+        app.draw(ui);
+        app.board.as_ref().is_some_and(|b| b.is_there())
+    });
+    crate::report::make(&app.report_source(2, short, None).expect("the made-up timeline"))
+}
+
+/// How long the window needs for each of its pictures, in milliseconds, without the graphics card's part: while the log is read, then on some
+/// pages, and on the timeline while the wheel and the mouse are used. `examples/measure.rs` prints it.
+pub fn measure(state: &str, size: [f32; 2], mut say: impl FnMut(String, Vec<f32>)) {
+    use egui::{Event, Modifiers, MouseWheelUnit, PointerButton, TouchPhase};
+    let ctx = egui::Context::default();
+    let mut app = App::new(&ctx, Start { demo: true, scale: Some(1.0), state: state.into(), theme: "light".into(), ..Default::default() });
+    let began = Instant::now();
+    let middle = egui::pos2(size[0] * 0.6, 330.0);
+    let one = |app: &mut App, events: Vec<Event>| {
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size.into())), time: Some(began.elapsed().as_secs_f64()), events, ..Default::default() };
+        let t = Instant::now();
+        let o = ctx.run_ui(input, |ui| app.draw(ui));
+        let _ = ctx.tessellate(o.shapes, 1.0);
+        let ms = t.elapsed().as_secs_f32() * 1000.0;
+        std::thread::sleep(Duration::from_millis(8));
+        ms
+    };
+
+    let mut list = vec![];
+    while app.still_reading() && began.elapsed() < Duration::from_secs(120) {
+        list.push(one(&mut app, vec![]));
+    }
+    say(format!("reading {} lines, {:.1} s", app.known.lines.len(), began.elapsed().as_secs_f32()), list);
+    for (name, page) in [("apps", super::Page::Apps), ("app", super::Page::App(2)), ("log", super::Page::Log)] {
+        app.go(page);
+        say(name.into(), (0..40).map(|_| one(&mut app, vec![])).collect());
+    }
+    app.go(super::Page::Timeline(2));
+    let t = Instant::now();
+    let mut list = vec![one(&mut app, vec![Event::PointerMoved(middle)])];
+    while !app.board.as_ref().unwrap().is_there() && t.elapsed() < Duration::from_secs(60) {
+        list.push(one(&mut app, vec![]));
+    }
+    say(format!("timeline, opening, {:.2} s", t.elapsed().as_secs_f32()), list);
+    let wheel = |y: f32| Event::MouseWheel { unit: MouseWheelUnit::Point, delta: Vec2::new(0.0, y), phase: TouchPhase::Move, modifiers: Modifiers::NONE };
+    let from = app.board.as_ref().unwrap().seen();
+    say("timeline, zooming in".into(), (0..120).map(|_| one(&mut app, vec![wheel(12.0)])).collect());
+    let to = app.board.as_ref().unwrap().seen();
+    say(format!("  (from {from:.0} s to {to:.0} s in the picture)"), vec![]);
+    let press = |pressed| Event::PointerButton { pos: middle, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    one(&mut app, vec![press(true)]);
+    say("timeline, dragging".into(), (0..80).map(|i| one(&mut app, vec![Event::PointerMoved(middle + Vec2::new(i as f32 * 3.0, 0.0))])).collect());
+    one(&mut app, vec![press(false)]);
+    say("timeline, zooming out".into(), (0..120).map(|_| one(&mut app, vec![wheel(-12.0)])).collect());
 }
 
 /// The window of "Ask me", with the made-up data.

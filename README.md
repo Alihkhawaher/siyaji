@@ -68,6 +68,7 @@ you hand them over, whatever its maker intends and whatever the next update does
 | **Resolver check** | Finds addresses that look like the maker's but lead to another company ([example](#example-an-address-that-leads-somewhere-else)). Only for an app with a network list or network monitoring, and only when the name is known | first version |
 | **Settings program** | Add apps, choose folders, read the log | first version |
 | **"Worth a look"** | Marks unusual requests in the log. A hint, not proof | first version |
+| **Timeline** | Shows per app what it asked for and when, for all three filters: files, connections, and what it asked about your PC. You can zoom and write your own notes. One click saves it as a report: one file that works without the internet, with names shortened if you like. New in 0.1.5 | first version |
 | **Notifications** | Only if you want them, per app | first version |
 | **Run in sandbox** | Right-click a program to start it fenced in | first version |
 | **`pcbash` command** | The agent's way to your projects, outside the fence | first version |

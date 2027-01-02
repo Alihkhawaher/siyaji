@@ -16,6 +16,7 @@ pub enum Sign {
     Never,
     Apps,
     Log,
+    Timeline,
     Settings,
 }
 
@@ -31,6 +32,7 @@ impl Sign {
             Sign::Never => "never",
             Sign::Apps => "apps",
             Sign::Log => "log",
+            Sign::Timeline => "timeline",
             Sign::Settings => "settings",
         }
     }

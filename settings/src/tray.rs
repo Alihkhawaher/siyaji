@@ -211,7 +211,7 @@ impl Tray {
         });
         let open = self.question.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)));
         let none = serde_json::json!({});
-        let q = self.asker.look(&k.lines, &self.env, r, k.mine.as_ref().unwrap_or(&none), input, crate::ui::now(), !open && !win::quiet());
+        let q = self.asker.look(k.lines.iter(), &self.env, r, k.mine.as_ref().unwrap_or(&none), input, crate::ui::now(), !open && !win::quiet());
         drop(k);
         if let (Some(q), Ok(exe)) = (q, std::env::current_exe()) {
             let mut c = std::process::Command::new(exe);
@@ -262,7 +262,7 @@ impl Tray {
         self.turn = k.turn;
         let Some(r) = &k.rules else { return };
         if !r.apps().iter().any(rules::notify) {
-            self.notes.seen = k.lines.last().map(|l| l.n).or(Some(0));
+            self.notes.seen = k.lines.iter().next_back().map(|l| l.n).or(Some(0));
             return;
         }
         if !self.demo && self.looked.is_none_or(|t| t.elapsed() > Duration::from_secs(600)) {
@@ -410,7 +410,7 @@ pub fn run(demo: bool) {
     let Some(window) = hidden_window(w!("pcbash-tray"), Some(tray_proc)) else { return };
     let to = window.0 as isize;
     let link = if demo { Link::Demo(Arc::new(Mutex::new(Default::default()))) } else { Link::Pipe(PIPE.into()) };
-    let watch = Watch::start(link.clone(), move || unsafe {
+    let watch = Watch::start(link.clone(), crate::link::KEEP, move || unsafe {
         let _ = PostMessageW(Some(HWND(to as _)), CHANGED, WPARAM(0), LPARAM(0));
     });
     if let Link::Demo(d) = link {

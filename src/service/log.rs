@@ -1,4 +1,7 @@
 //! The log: log\YYYY-MM-DD.jsonl, one line per thing that was refused, in UTC days. Numbers go on for ever.
+//!
+//! The number is the order, not the day: when a PC's clock is set back past midnight, lines go to the older file again. So a file's numbers always grow, but two files
+//! can have numbers in between each other.
 use super::win::Res;
 use crate::filter;
 use crate::protocol::LogLine;
@@ -25,9 +28,9 @@ struct Inner {
 impl Log {
     pub fn open(dir: &Path) -> Res<Log> {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        // the last number that was written; the file's last line may be half a line after a crash
-        let last = files(dir).iter().rev().find_map(|f| BufReader::new(File::open(f).ok()?).split(b'\n').map_while(Result::ok).filter_map(|l| number(&l)).max());
-        if let Some(f) = files(dir).last().filter(|f| ends_half(f)) {
+        // the highest number in any file; a file's last line may be half a line after a crash
+        let last = files(dir).iter().filter_map(|f| last_number(f)).max();
+        for f in files(dir).iter().filter(|f| ends_half(f)) {
             fs::OpenOptions::new().append(true).open(f).and_then(|mut f| f.write_all(b"\n")).map_err(|e| format!("{}: {e}", f.display()))?;
         }
         Ok(Log { dir: dir.into(), inner: Mutex::new(Inner { next: last.unwrap_or(0) + 1, watchers: vec![] }) })
@@ -64,25 +67,16 @@ impl Log {
         if since > end {
             return (vec![], end); // the log began again, after an uninstall that deleted it: the caller sees a smaller number
         }
-        let files = files(&self.dir);
-        let firsts: Vec<u64> = files.iter().map(|f| File::open(f).ok().and_then(|f| BufReader::new(f).split(b'\n').map_while(Result::ok).find_map(|l| number(&l))).unwrap_or(0)).collect();
-        // the last file that begins at or before the number
-        let from = firsts.iter().rposition(|n| *n <= since && *n > 0).unwrap_or(0);
-        let mut out = vec![];
-        for f in &files[from.min(files.len())..] {
+        // from each file the first of its lines from there on, and of all these the first
+        let mut out: Vec<(u64, Value)> = vec![];
+        for f in files(&self.dir).iter().filter(|f| last_number(f).is_some_and(|n| n >= since)) {
             let Ok(f) = File::open(f) else { continue };
-            for l in BufReader::new(f).split(b'\n').map_while(Result::ok) {
-                if number(&l).is_some_and(|n| n >= since) {
-                    out.extend(serde_json::from_slice::<Value>(&l));
-                    if out.len() == max {
-                        break;
-                    }
-                }
-            }
-            if out.len() == max {
-                break;
-            }
+            let lines = BufReader::new(f).split(b'\n').map_while(Result::ok).filter_map(|l| Some((number(&l).filter(|n| *n >= since)?, serde_json::from_slice(&l).ok()?)));
+            out.extend(lines.take(max));
         }
+        out.sort_by_key(|x| x.0);
+        out.truncate(max);
+        let out: Vec<Value> = out.into_iter().map(|x| x.1).collect();
         let next = out.last().and_then(|l| l["n"].as_u64()).map_or(since, |n| n + 1);
         (out, next)
     }
@@ -92,6 +86,21 @@ fn files(dir: &Path) -> Vec<PathBuf> {
     let mut f: Vec<PathBuf> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect();
     f.sort();
     f
+}
+
+/// The number of the last whole line. Only the end of the file is read, unless there is no whole line in it.
+fn last_number(f: &Path) -> Option<u64> {
+    let mut f = File::open(f).ok()?;
+    let size = f.metadata().ok()?.len();
+    for part in [64 * 1024, size] {
+        f.seek(SeekFrom::Start(size.saturating_sub(part))).ok()?;
+        let mut b = vec![];
+        Read::take(&mut f, part).read_to_end(&mut b).ok()?;
+        if let Some(n) = b.split(|c| *c == b'\n').rev().find_map(number) {
+            return Some(n);
+        }
+    }
+    None
 }
 
 fn ends_half(f: &Path) -> bool {
@@ -226,6 +235,39 @@ mod tests {
         assert_eq!((some.len(), some[0]["n"].as_u64(), next), (2, Some(2), 4));
         assert_eq!(l.read(6, 10), (vec![], 6));
         assert_eq!(l.read(500, 10), (vec![], 6), "a log that began again");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_clock_that_is_set_back_loses_no_line_and_no_number() {
+        let d = std::env::temp_dir().join(format!("pcbash-clock-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let some = |from: u64, to: u64| (from..=to).map(|n| format!("{{\"n\":{n},\"path\":\"x\"}}\n")).collect::<String>();
+        // the evening, past midnight, back to the evening, and past midnight again
+        fs::write(d.join("2027-01-01.jsonl"), some(1, 40) + &some(71, 90)).unwrap();
+        fs::write(d.join("2027-01-02.jsonl"), some(41, 70) + &some(91, 95)).unwrap();
+        let l = Log::open(&d).unwrap();
+        assert_eq!(l.inner.lock().unwrap().next, 96);
+        for page in [1, 7, 30, 1000] {
+            let (mut since, mut all) = (0, vec![]);
+            loop {
+                let (some, next) = l.read(since, page);
+                if some.is_empty() {
+                    break;
+                }
+                all.extend(some.iter().map(|x| x["n"].as_u64().unwrap()));
+                since = next;
+            }
+            assert_eq!(all, (1..=95).collect::<Vec<u64>>(), "{page} at a time");
+        }
+        // the newest number is in the older file
+        fs::write(d.join("2027-01-02.jsonl"), some(41, 70)).unwrap();
+        let l = Log::open(&d).unwrap();
+        assert_eq!(l.inner.lock().unwrap().next, 91, "no number is given out twice");
+        // a last line longer than what is read at first, and a half one after it
+        fs::write(d.join("2027-01-03.jsonl"), format!("{{\"n\":200,\"path\":\"{}\"}}\n{{\"n\":20", "y".repeat(100_000))).unwrap();
+        assert_eq!(Log::open(&d).unwrap().inner.lock().unwrap().next, 201);
         fs::remove_dir_all(&d).unwrap();
     }
 

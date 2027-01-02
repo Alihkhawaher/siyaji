@@ -3,7 +3,8 @@
 //!
 //! Lines that mix Arabic with names and paths are laid out again here. The window library joins the letters, but it takes a whole piece
 //! of text for one direction: so a line is cut into runs of one direction (Unicode's rules), which are put in the order the eye needs.
-//! Text fields are only moved, not turned around: the library's caret stands right only that way.
+//! Text fields are only moved, not turned around: the library's caret stands right only that way. So is a picture with a time axis, which runs
+//! from left to right in Arabic too.
 
 use crate::text;
 use eframe::egui::{self, epaint, text::LayoutJob, text::LayoutSection, text::TextFormat, Context, Event, FullOutput, Galley, Pos2, RawInput, Rect, Shape};
@@ -14,11 +15,39 @@ use std::ops::Range;
 use std::sync::Arc;
 use unicode_bidi::{BidiInfo, Level};
 
+/// Moved, not turned around.
+#[derive(Clone, Copy, Debug)]
+struct Island {
+    rect: Rect,
+    /// not a text field: its texts can be put in the order the eye needs
+    picture: bool,
+    /// the mouse holds it, and is its own also outside
+    held: bool,
+}
+
 /// A text field with something in it: moved, not turned around.
-pub fn island(ctx: &Context, r: Rect) {
+pub fn island(ctx: &Context, rect: Rect) {
+    add(ctx, Island { rect, picture: false, held: false });
+}
+
+/// A picture whose left and right mean something. `held`: it is being dragged.
+pub fn picture(ctx: &Context, rect: Rect, held: bool) {
+    add(ctx, Island { rect, picture: true, held });
+}
+
+fn add(ctx: &Context, i: Island) {
     if text::rtl() {
-        ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<Rect>>(key()).push(r));
+        ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<Island>>(key()).push(i));
     }
+}
+
+/// A part of a picture, as the rest of the page has to see it: what is drawn there by others, like a note at the mouse, will be turned around.
+pub fn beside(r: Rect, picture: Rect) -> Rect {
+    if !text::rtl() {
+        return r;
+    }
+    let both = picture.left() + picture.right();
+    Rect::from_min_max(egui::pos2(both - r.right(), r.top()), egui::pos2(both - r.left(), r.bottom()))
 }
 
 fn key() -> egui::Id {
@@ -32,7 +61,7 @@ pub fn is_rtl(c: char) -> bool {
 #[derive(Default)]
 pub struct Turn {
     /// of the last picture: what the user sees while the next input comes
-    islands: Vec<Rect>,
+    islands: Vec<Island>,
     /// lines laid out before, by a number made from the text and its format
     done: HashMap<u64, LayoutJob>,
 }
@@ -57,9 +86,10 @@ impl egui::Plugin for Turn {
         let wide = input.screen_rect.map_or_else(|| ctx.content_rect().width(), |r| r.width());
         let turn = |p: &mut Pos2| {
             let x = wide - p.x;
-            p.x = match self.islands.iter().find(|r| r.contains(egui::pos2(x, p.y))) {
+            let held = self.islands.iter().find(|i| i.held);
+            p.x = match held.or_else(|| self.islands.iter().find(|i| i.rect.contains(egui::pos2(x, p.y)))) {
                 // back from where the field was moved to
-                Some(r) => p.x - (wide - r.right() - r.left()),
+                Some(Island { rect: r, .. }) => p.x - (wide - r.right() - r.left()),
                 None => x,
             };
         };
@@ -72,15 +102,15 @@ impl egui::Plugin for Turn {
     }
 
     fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {
-        self.islands = ctx.data_mut(|d| std::mem::take(d.get_temp_mut_or_default::<Vec<Rect>>(key())));
+        self.islands = ctx.data_mut(|d| std::mem::take(d.get_temp_mut_or_default::<Vec<Island>>(key())));
         if !text::rtl() {
             return;
         }
         let wide = ctx.content_rect().width();
         let mut new = false;
         for ClippedShape { clip_rect, shape } in &mut output.shapes {
-            let island = self.islands.iter().find(|r| r.expand(1.0).contains_rect(*clip_rect)).copied();
-            turn_rect(clip_rect, wide, island.as_ref());
+            let island = self.islands.iter().find(|i| i.rect.expand(1.0).contains_rect(*clip_rect)).copied();
+            turn_rect(clip_rect, wide, island.as_ref().map(|i| &i.rect));
             self.turn_shape(ctx, shape, wide, island.as_ref(), &mut new);
         }
         if new {
@@ -91,7 +121,7 @@ impl egui::Plugin for Turn {
             self.done.clear();
         }
         if let Some(ime) = &mut output.platform_output.ime {
-            let island = self.islands.iter().find(|r| r.expand(1.0).contains_rect(ime.rect)).copied();
+            let island = self.islands.iter().find(|i| i.rect.expand(1.0).contains_rect(ime.rect)).map(|i| i.rect);
             turn_rect(&mut ime.rect, wide, island.as_ref());
             turn_rect(&mut ime.cursor_rect, wide, island.as_ref());
         }
@@ -113,11 +143,12 @@ fn turn_rect(r: &mut Rect, wide: f32, island: Option<&Rect>) {
 }
 
 impl Turn {
-    fn turn_shape(&mut self, ctx: &Context, s: &mut Shape, wide: f32, island: Option<&Rect>, new: &mut bool) {
+    fn turn_shape(&mut self, ctx: &Context, s: &mut Shape, wide: f32, on: Option<&Island>, new: &mut bool) {
+        let island = on.map(|i| &i.rect);
         let x = |p: &mut Pos2| p.x = turn_x(p.x, wide, island);
         match s {
             Shape::Noop | Shape::Callback(_) => {}
-            Shape::Vec(v) => v.iter_mut().for_each(|s| self.turn_shape(ctx, s, wide, island, new)),
+            Shape::Vec(v) => v.iter_mut().for_each(|s| self.turn_shape(ctx, s, wide, on, new)),
             Shape::Circle(c) => x(&mut c.center),
             Shape::Ellipse(c) => x(&mut c.center),
             Shape::LineSegment { points, .. } => points.iter_mut().for_each(x),
@@ -132,15 +163,18 @@ impl Turn {
             Shape::Mesh(m) => Arc::make_mut(m).vertices.iter_mut().for_each(|v| x(&mut v.pos)),
             Shape::QuadraticBezier(b) => b.points.iter_mut().for_each(x),
             Shape::CubicBezier(b) => b.points.iter_mut().for_each(x),
-            Shape::Text(t) if island.is_some() => t.pos.x = turn_x(t.pos.x, wide, island),
+            Shape::Text(t) if island.is_some() => {
+                t.pos.x = turn_x(t.pos.x, wide, island);
+                if on.is_some_and(|i| i.picture) {
+                    self.order(ctx, t, new);
+                }
+            }
             Shape::Text(t) => self.turn_text(ctx, t, wide, new),
         }
     }
 
-    /// The block goes to the other side, and each line of it starts at the right.
-    fn turn_text(&mut self, ctx: &Context, t: &mut TextShape, wide: f32, new: &mut bool) {
-        let right = wide - (t.pos.x + t.galley.rect.left());
-        let lead = t.galley.job.sections.first().map_or(0.0, |s| s.leading_space);
+    /// Arabic with names in it, in the order the eye needs.
+    fn order(&mut self, ctx: &Context, t: &mut TextShape, new: &mut bool) {
         if t.galley.job.text.chars().any(is_rtl) {
             let key = BuildHasherDefault::<DefaultHasher>::default().hash_one((&*t.galley.job, t.galley.elided));
             let job = self.done.entry(key).or_insert_with(|| {
@@ -149,6 +183,13 @@ impl Turn {
             });
             t.galley = ctx.fonts_mut(|f| f.layout_job(job.clone()));
         }
+    }
+
+    /// The block goes to the other side, and each line of it starts at the right.
+    fn turn_text(&mut self, ctx: &Context, t: &mut TextShape, wide: f32, new: &mut bool) {
+        let right = wide - (t.pos.x + t.galley.rect.left());
+        let lead = t.galley.job.sections.first().map_or(0.0, |s| s.leading_space);
+        self.order(ctx, t, new);
         let g: &mut Galley = Arc::make_mut(&mut t.galley);
         let widest = g.rows.iter().map(|r| r.row.size.x).fold(0.0, f32::max);
         t.pos.x = right - lead - widest;
@@ -338,5 +379,29 @@ mod tests {
             };
             assert_eq!(back, 120.0);
         }
+    }
+
+    /// In a picture, right stays right; held by the mouse it stays so outside too, and a note beside it stands where the eye sees the place.
+    #[test]
+    fn a_picture_keeps_its_direction() {
+        crate::text::set_language_here("ar");
+        let ctx = Context::default();
+        ctx.add_plugin(Turn::default());
+        let r = Rect::from_min_max(egui::pos2(300.0, 0.0), egui::pos2(900.0, 100.0));
+        let at = |x: f32, held: bool| {
+            let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1000.0, 500.0))), events: vec![Event::PointerMoved(egui::pos2(x, 50.0))], ..Default::default() };
+            let mut p = 0.0;
+            let _ = ctx.run_ui(input, |ui| {
+                picture(ui.ctx(), r, held);
+                p = ui.input(|i| i.pointer.latest_pos()).unwrap().x;
+            });
+            p
+        };
+        at(0.0, false);
+        // seen from 100 to 700
+        assert_eq!((at(100.0, false), at(700.0, false)), (300.0, 900.0));
+        assert_eq!(at(800.0, true), 200.0, "outside: turned around like everything else");
+        assert_eq!(at(800.0, false), 1000.0, "but not while it is held");
+        assert_eq!(beside(Rect::from_min_max(egui::pos2(300.0, 1.0), egui::pos2(310.0, 2.0)), r).x_range(), egui::Rangef::new(890.0, 900.0));
     }
 }

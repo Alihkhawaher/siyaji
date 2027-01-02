@@ -6,7 +6,7 @@ use chrono::{DateTime, Local, TimeZone};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Line {
     pub n: u64,
     /// seconds since 1970
@@ -25,6 +25,10 @@ pub struct Line {
     pub target: String,
     /// of a fact: the key or program through which it was asked for
     pub address: String,
+    /// of a connection; 0 if the line has none
+    pub port: u16,
+    /// a refused file that is a telling fact too: the fact's short name
+    pub also_fact: Option<String>,
     pub leads_to: Option<String>,
     pub refused: bool,
     pub times: u64,
@@ -49,6 +53,8 @@ impl Line {
             what: s("what"),
             target,
             address: if fact { s("path") } else { s("address") },
+            port: v["port"].as_u64().and_then(|p| p.try_into().ok()).unwrap_or(0),
+            also_fact: v["fact"].as_str().filter(|_| !fact).map(String::from),
             leads_to: v["leads-to"].as_str().filter(|x| !x.is_empty()).map(String::from),
             refused: v["refused"] != false,
             times: v["times"].as_u64().unwrap_or(1).max(1),
@@ -98,7 +104,7 @@ pub fn when(time: i64, now: i64) -> String {
 }
 
 /// The rows, newest first. `updated`: for each app when its program file last changed, if known.
-pub fn rows(lines: &[Line], env: &Env, updated: &HashMap<u64, i64>) -> Vec<Row> {
+pub fn rows<'a>(lines: impl IntoIterator<Item = &'a Line>, env: &Env, updated: &HashMap<u64, i64>) -> Vec<Row> {
     let mut known: HashMap<(u64, &str), Place> = HashMap::new();
     let mut out: Vec<Row> = vec![];
     let mut at: HashMap<(u64, String, i64, bool, bool, &str), usize> = HashMap::new();
@@ -144,6 +150,12 @@ pub fn rows(lines: &[Line], env: &Env, updated: &HashMap<u64, i64>) -> Vec<Row> 
     out
 }
 
+/// The row that this line went into.
+pub fn row_of<'a>(rows: &'a [Row], l: &Line, env: &Env) -> Option<&'a Row> {
+    let place = if l.net || l.command || l.run || l.fact { l.target.clone() } else { env.place(&l.target, &l.name).path };
+    rows.iter().find(|r| (r.app, r.net, r.refused) == (l.app, l.net, l.refused) && r.what == l.what && r.place.path.eq_ignore_ascii_case(&place) && day(r.time) == day(l.time))
+}
+
 /// The user's own file at the service: `"seen": { "1": { "c:\\users\\sam\\.ssh": 1798774860 } }`, and keys for later.
 pub fn apply_seen(rows: &mut [Row], mine: &Value, updated: &HashMap<u64, i64>) {
     for r in rows {
@@ -171,13 +183,32 @@ pub fn mark_seen(mine: &Value, places: &[(u64, String)], now: i64) -> Value {
     if all.len() > MARKS {
         all.sort();
         let oldest = all[all.len() - MARKS];
-        for (_, a) in m["seen"].as_object_mut().into_iter().flatten() {
-            if let Some(a) = a.as_object_mut() {
-                a.retain(|_, t| t.as_i64() >= Some(oldest));
-            }
+        drop_marks(&mut m, |t| t >= oldest);
+    }
+    fit(&mut m);
+    m
+}
+
+fn drop_marks(m: &mut Value, keep: impl Fn(i64) -> bool) {
+    for (_, a) in m["seen"].as_object_mut().into_iter().flatten() {
+        if let Some(a) = a.as_object_mut() {
+            a.retain(|_, t| t.as_i64().is_some_and(&keep));
         }
     }
-    m
+}
+
+/// Lets go of the oldest marks until the whole file is small enough for the service, also with the user's notes in it. The service takes
+/// 64 KB and counts the file as it writes it, with its indents.
+pub fn fit(m: &mut Value) {
+    while serde_json::to_string_pretty(m).map_or(0, |s| s.len()) > 62_000 {
+        let mut all: Vec<i64> = m["seen"].as_object().into_iter().flatten().flat_map(|(_, a)| a.as_object().into_iter().flatten()).filter_map(|(_, t)| t.as_i64()).collect();
+        if all.is_empty() {
+            return;
+        }
+        all.sort();
+        let limit = all[all.len() / 10];
+        drop_marks(m, |t| t > limit);
+    }
 }
 
 /// "asked to open", in the words of the log.
@@ -245,7 +276,7 @@ mod tests {
     use super::*;
 
     fn line(n: u64, time: i64, path: &str) -> Line {
-        Line { n, time, app: 1, name: "Claude".into(), net: false, command: false, run: false, fact: false, what: "read".into(), target: path.into(), address: String::new(), leads_to: None, refused: true, times: 1 }
+        Line { n, time, app: 1, name: "Claude".into(), what: "read".into(), target: path.into(), refused: true, times: 1, ..Default::default() }
     }
     const T: i64 = 1_800_000_000;
 
@@ -291,6 +322,9 @@ mod tests {
         assert_eq!((r[0].n, r[0].times, r[0].paths.len()), (3, 2, 2));
         assert_eq!(r[0].worth, Some(Worth::Personal));
         assert_eq!(r[1].worth, Some(Worth::Keys));
+        // an older line leads to its own row, not to the next newer one
+        assert_eq!(l.each_ref().map(|l| row_of(&r, l, &Env::demo()).unwrap().n), [3, 2, 3]);
+        assert!(row_of(&r, &Line { refused: false, ..l[0].clone() }, &Env::demo()).is_none());
     }
 
     #[test]

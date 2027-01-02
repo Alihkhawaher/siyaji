@@ -118,6 +118,61 @@ impl Demo {
         d
     }
 
+    /// A made-up working day with Codex in monitor mode, for the timeline: starts, tasks, notes.
+    pub fn day(now: i64) -> Demo {
+        let mut d = Demo::new(now);
+        let u = |p: &str| format!("{U}\\{p}");
+        for start in [520, 300, 131, 48] {
+            let at = now - start * 60;
+            for (s, what, path, times) in [(0, "change", u("AppData\\Roaming\\Codex\\state.json"), 40), (1, "read", u(".codex\\config.toml"), 6), (2, "read", u(".vscode\\extensions"), 1), (2, "read", u(".cursor\\mcp.json"), 2),
+                (3, "read", u("AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Preferences"), 2), (4, "read", u("Documents"), 2), (4, "read", u("Desktop"), 1), (5, "read", "C:\\Work\\website\\.git\\config".into(), 4)] {
+                d.file(at + s, 2, what, &path, false, times);
+            }
+            for (s, host, times) in [(2, "app.example.com", 9), (3, "api.openai.com", 4), (40, "app.example.com", 3)] {
+                d.net(at + s, 2, host, None, "192.0.2.10", false, times);
+            }
+            d.fact(at + 1, 2, "machine-guid", "HKLM\\SOFTWARE\\Microsoft\\Cryptography > MachineGuid", false, 2);
+            d.fact(at + 2, 2, "bios", "HKLM\\HARDWARE\\DESCRIPTION\\System\\BIOS > SystemManufacturer", false, 1);
+        }
+        for (start, files) in [(290, 14), (122, 26), (41, 9)] {
+            let at = now - start * 60;
+            for i in 0..files {
+                let what = if i % 5 == 4 { "change" } else { "read" };
+                d.file(at + i * 9, 2, what, &format!("C:\\Work\\website\\src\\page{}.html", i % 11), false, 1 + i as u64 % 3);
+            }
+            d.file(at + 20, 2, "read", "C:\\Work\\invoices", false, 1);
+            d.file(at + 21, 2, "read", &u(".ssh\\config"), true, 1);
+            d.net(at + 4, 2, "api.example.com", None, "192.0.2.10", false, 12);
+            d.net(at + 90, 2, "cdn.example.com", None, "198.51.100.4", false, 2);
+        }
+        for (start, text, arabic) in [(520, "Started, nothing typed", "شغّلته ولم أكتب شيئًا"), (290, "Task: change one price", "المهمة: تغيير سعر واحد"), (122, "Task: check the whole site", "المهمة: فحص الموقع كله"),
+            (41, "Task: fix the menu", "المهمة: إصلاح القائمة")] {
+            let text = if crate::text::rtl() { arabic } else { text };
+            d.mine = crate::timeline::add_note(&d.mine, 2, now - start * 60, text);
+        }
+        d.sort();
+        d
+    }
+
+    /// A long log: `n` lines of 30 days, to measure with.
+    pub fn busy(now: i64, n: usize) -> Demo {
+        let mut d = Demo::new(now);
+        let places = ["Documents\\Letters", ".vscode", "AppData\\Roaming\\Codex", "AppData\\Local\\Google\\Chrome\\User Data\\Default", ".ssh", "Desktop", "AppData\\Roaming\\Zed"];
+        d.lines.reserve(n);
+        for i in 0..n {
+            // busy for a while, then quiet
+            let time = now - 30 * 86400 + (i as i64 * 30 * 86400 / n as i64) / 7200 * 7200 + (i as i64 * 7 / 10) % 5400;
+            match i % 10 {
+                0 => d.net(time, 2, ["api.openai.com", "app.example.com", "cdn.example.com"][i / 10 % 3], None, "192.0.2.10", false, 1),
+                1 => d.fact(time, 2, ["bios", "machine-guid", "graphics"][i / 10 % 3], "", false, 1),
+                2 | 3 => d.file(time, 2, "read", &format!("C:\\Work\\site{}\\src\\file{}.ts", i % 7, i % 977), false, 1),
+                x => d.file(time, 2, if x == 4 { "change" } else { "read" }, &format!("{U}\\{}\\file{}.txt", places[i / 10 % 7], i % 1301), false, 1),
+            }
+        }
+        d.sort();
+        d
+    }
+
     fn name(&self, app: u64) -> String {
         self.rules["apps"].as_array().unwrap().iter().find(|a| a["id"] == app).map_or("?".into(), |a| a["name"].as_str().unwrap().into())
     }
@@ -152,6 +207,10 @@ impl Demo {
         let points = list["points"].as_array().unwrap();
         let counts = |p: &Value| p["group"] != "basic" && p["common"] != true;
         let text = |v: &Value| v.as_str().unwrap().to_string();
+        let mut asked: std::collections::HashMap<(u64, &str), Vec<&Value>> = Default::default();
+        for l in self.lines.iter().filter(|l| l["part"] == "fact") {
+            asked.entry((l["app"].as_u64().unwrap(), l["fact"].as_str().unwrap())).or_default().push(l);
+        }
         let apps: Vec<Value> = self.rules["apps"].as_array().unwrap().iter().map(|a| {
             let mut count = 0;
             let facts: Vec<Value> = points.iter().map(|p| {
@@ -167,7 +226,7 @@ impl Demo {
                     _ => "not-acceptable",
                 };
                 let mut f = json!({ "id": id, "answer": answer });
-                let mine: Vec<&Value> = self.lines.iter().filter(|l| l["part"] == "fact" && l["app"] == a["id"] && l["fact"] == p["id"]).collect();
+                let mine = asked.get(&(a["id"].as_u64().unwrap(), p["id"].as_str().unwrap())).cloned().unwrap_or_default();
                 if let (Some(first), Some(last)) = (mine.first(), mine.last()) {
                     let sum = |all: bool| mine.iter().filter(|l| all || l["refused"] == true).map(|l| l["times"].as_u64().unwrap()).sum::<u64>();
                     (f["times"], f["first"], f["last"], f["refused"]) = (json!(sum(true)), first["time"].clone(), last["time"].clone(), json!(sum(false)));
@@ -243,7 +302,7 @@ impl Demo {
             }
             Some("log") => {
                 let (since, max) = (q["since"].as_u64().unwrap_or(0), q["max"].as_u64().unwrap_or(500) as usize);
-                let lines: Vec<&Value> = self.lines.iter().filter(|l| l["n"].as_u64() >= Some(since)).take(max).collect();
+                let lines: Vec<&Value> = self.lines[self.lines.partition_point(|l| l["n"].as_u64() < Some(since))..].iter().take(max).collect();
                 // the next line after the last one given, as the service does it
                 let next = lines.last().map_or((self.lines.len() as u64 + 1).min(since.max(1)), |l| l["n"].as_u64().unwrap() + 1);
                 json!({ "ok": true, "lines": lines, "next": next })

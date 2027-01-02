@@ -2,13 +2,64 @@
 
 use crate::{demo::Demo, facts::Facts, log::Line, rules::Rules};
 use serde_json::{json, Value};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub const PIPE: &str = r"\\.\pipe\pcbash";
-/// More lines than this are not kept: the oldest go first.
-const KEEP: usize = 50_000;
+/// More lines than this are not kept: the oldest go first. For the tray, which runs all day, and for the window.
+pub const KEEP: usize = 50_000;
+pub const KEEP_WINDOW: usize = 200_000;
+/// As many lines as one answer has.
+const PART: usize = 500;
+
+/// The log's lines, oldest first, in parts that are shared: a copy for the window costs nearly nothing, however long the log is.
+#[derive(Default, Clone)]
+pub struct Lines {
+    parts: VecDeque<Arc<Vec<Line>>>,
+    len: usize,
+}
+
+impl Lines {
+    pub fn len(&self) -> usize {
+        self.len
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &Line> + Clone {
+        self.parts.iter().flat_map(|p| p.iter())
+    }
+    /// The line with this number.
+    pub fn get(&self, n: u64) -> Option<&Line> {
+        let p = self.parts.get(self.parts.partition_point(|p| p.last().is_some_and(|l| l.n < n)))?;
+        p.binary_search_by_key(&n, |l| l.n).ok().map(|i| &p[i])
+    }
+    fn clear(&mut self) {
+        *self = Lines::default();
+    }
+    /// Adds new lines, and lets go of the oldest parts that are more than `keep`.
+    pub fn add(&mut self, mut new: Vec<Line>, keep: usize) {
+        self.len += new.len();
+        match self.parts.back_mut().filter(|p| p.len() + new.len() <= PART) {
+            Some(p) => Arc::make_mut(p).append(&mut new),
+            None if new.is_empty() => {}
+            None => self.parts.push_back(Arc::new(new)),
+        }
+        while self.parts.front().is_some_and(|p| self.len - p.len() >= keep) {
+            self.len -= self.parts.pop_front().map_or(0, |p| p.len());
+        }
+    }
+}
+
+impl<'a> IntoIterator for &'a Lines {
+    type Item = &'a Line;
+    type IntoIter = Box<dyn Iterator<Item = &'a Line> + 'a>;
+    fn into_iter(self) -> Self::IntoIter {
+        Box::new(self.iter())
+    }
+}
 
 #[derive(Clone)]
 pub enum Link {
@@ -79,7 +130,9 @@ pub struct Known {
     pub mine: Option<Value>,
     /// the telling facts, or why the service doesn't say. None: not asked yet
     pub facts: Option<Result<Facts, NoFacts>>,
-    pub lines: Vec<Line>,
+    pub lines: Lines,
+    /// the log is longer: older lines were let go
+    pub cut: bool,
     /// counts up with every change, so the window knows when to work things out again
     pub turn: u64,
     /// the log was read to its end at least once
@@ -130,13 +183,14 @@ fn loaded(v: &Value) -> bool {
 
 pub struct Watch {
     pub link: Link,
+    keep: usize,
     known: Mutex<Known>,
 }
 
 impl Watch {
-    /// Starts asking. `changed` is called after every change.
-    pub fn start(link: Link, changed: impl Fn() + Send + 'static) -> Arc<Watch> {
-        let w = Arc::new(Watch { link, known: Default::default() });
+    /// Starts asking. `keep`: how many lines of the log. `changed` is called after every change.
+    pub fn start(link: Link, keep: usize, changed: impl Fn() + Send + 'static) -> Arc<Watch> {
+        let w = Arc::new(Watch { link, keep, known: Default::default() });
         let me = Arc::downgrade(&w);
         std::thread::spawn(move || {
             let (mut since, mut round) = (0, 0u32);
@@ -204,20 +258,21 @@ impl Watch {
     fn read_log(&self, since: &mut u64) -> bool {
         let mut new = false;
         loop {
-            let Ok(v) = self.link.ask(&json!({ "do": "log", "since": *since, "max": 500 })) else { return new };
+            let Ok(v) = self.link.ask(&json!({ "do": "log", "since": *since, "max": PART })) else { return new };
             let next = v["next"].as_u64().unwrap_or(*since);
             let mut k = self.known();
             if next < *since {
                 // the log began again
                 *since = 0;
                 k.lines.clear();
+                k.cut = false;
                 return true;
             }
             let lines: Vec<Line> = v["lines"].as_array().into_iter().flatten().filter_map(Line::parse).collect();
             new |= !lines.is_empty();
-            k.lines.extend(lines);
-            let extra = k.lines.len().saturating_sub(KEEP);
-            k.lines.drain(..extra);
+            let all = k.lines.len() + lines.len();
+            k.lines.add(lines, self.keep);
+            k.cut |= k.lines.len() < all;
             if next == *since {
                 new |= !k.caught_up;
                 k.caught_up = true;

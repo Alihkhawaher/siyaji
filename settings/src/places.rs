@@ -7,6 +7,7 @@
 use crate::log::Line;
 use crate::rules::{inside, Answer};
 use crate::text::{self, f, t};
+use std::collections::HashMap;
 use serde::Entry;
 use std::sync::OnceLock;
 
@@ -421,29 +422,59 @@ pub struct Ask {
     pub paths: Vec<String>,
 }
 
-/// What an app asked for and the rules don't answer yet: by group, then by how often.
+/// One path that an app asked for, however often. A long log has few different ones.
+#[derive(Clone, Debug)]
+pub struct Once {
+    place: Place,
+    path: String,
+    times: u64,
+    read: bool,
+    changed: bool,
+    refused: bool,
+}
+
+/// Every path once, for each app, in the order in which they came.
+pub fn once<'a>(lines: impl Iterator<Item = &'a Line>, env: &Env) -> HashMap<u64, Vec<Once>> {
+    let mut out: HashMap<u64, Vec<Once>> = HashMap::new();
+    let mut at: HashMap<(u64, &str), usize> = HashMap::new();
+    for l in lines.filter(|l| !l.net && !l.command && !l.run && !l.fact && !l.target.is_empty()) {
+        let list = out.entry(l.app).or_default();
+        let i = *at.entry((l.app, &l.target)).or_insert_with(|| {
+            list.push(Once { place: env.place(&l.target, &l.name), path: l.target.clone(), times: 0, read: false, changed: false, refused: false });
+            list.len() - 1
+        });
+        let o = &mut list[i];
+        let change = l.what == "change" || l.what == "move";
+        o.times += l.times;
+        (o.changed, o.read, o.refused) = (o.changed | change, o.read | !change, o.refused | l.refused);
+    }
+    out
+}
+
+/// What one app asked for and the rules don't answer yet: by group, then by how often.
 pub fn asked<'a>(lines: impl Iterator<Item = &'a Line>, env: &Env, answered: &[String]) -> Vec<Ask> {
+    unanswered(&once(lines, env).into_values().flatten().collect::<Vec<_>>(), env, answered)
+}
+
+pub fn unanswered(list: &[Once], env: &Env, answered: &[String]) -> Vec<Ask> {
     let answered: Vec<String> = answered.iter().map(|p| env.full(p)).collect();
     let mut out: Vec<Ask> = vec![];
-    for l in lines.filter(|l| !l.net && !l.command && !l.run && !l.fact && !l.target.is_empty()) {
-        if answered.iter().any(|p| inside(&l.target, p)) {
-            continue;
-        }
-        let place = env.place(&l.target, &l.name);
-        let i = out.iter().position(|a| a.place.path.eq_ignore_ascii_case(&place.path) || place.together && a.place.name == place.name).unwrap_or_else(|| {
+    let mut at: HashMap<String, usize> = HashMap::new();
+    for o in list.iter().filter(|o| !answered.iter().any(|p| inside(&o.path, p))) {
+        let place = &o.place;
+        // places that stand together are found by their name; no path looks like this
+        let key = if place.together { format!("\n{}", place.name) } else { place.path.to_lowercase() };
+        let i = *at.entry(key).or_insert_with(|| {
             out.push(Ask { place: place.clone(), rules: vec![], times: 0, read: false, changed: false, refused: false, paths: vec![] });
             out.len() - 1
         });
         let a = &mut out[i];
         if !a.rules.iter().any(|p| p.eq_ignore_ascii_case(&place.path)) {
-            a.rules.push(place.path);
+            a.rules.push(place.path.clone());
         }
-        a.times += l.times;
-        let change = l.what == "change" || l.what == "move";
-        (a.changed, a.read, a.refused) = (a.changed | change, a.read | !change, a.refused | l.refused);
-        if !a.paths.contains(&l.target) {
-            a.paths.push(l.target.clone());
-        }
+        a.times += o.times;
+        (a.changed, a.read, a.refused) = (a.changed | o.changed, a.read | o.read, a.refused | o.refused);
+        a.paths.push(o.path.clone());
     }
     for a in &mut out {
         if a.place.group == 4 {
@@ -561,7 +592,7 @@ mod tests {
 
     #[test]
     fn unknown_places_get_their_deepest_common_folder() {
-        let l = |p: &str| Line { n: 1, time: 0, app: 1, name: "Claude".into(), net: false, command: false, run: false, fact: false, what: "read".into(), target: p.into(), address: String::new(), leads_to: None, refused: false, times: 1 };
+        let l = |p: &str| Line { n: 1, app: 1, name: "Claude".into(), what: "read".into(), target: p.into(), times: 1, ..Default::default() };
         let lines = [l("C:\\Work\\site\\a\\1.txt"), l("C:\\Work\\site\\b"), l("C:\\Users\\sam\\Documents\\x.txt"), l("C:\\Users\\sam\\.ssh")];
         let a = asked(lines.iter(), &Env::demo(), &["%USERPROFILE%\\.ssh".into()]);
         assert_eq!(a.iter().map(|x| x.place.path.as_str()).collect::<Vec<_>>(), ["C:\\Users\\sam\\Documents", "C:\\Work\\site"]);
@@ -580,7 +611,7 @@ mod tests {
 
     #[test]
     fn names_that_lead_elsewhere() {
-        let l = |host: &str, end: Option<&str>| Line { n: 1, time: 0, app: 1, name: "Claude".into(), net: true, command: false, run: false, fact: false, what: "connect".into(), target: host.into(), address: String::new(), leads_to: end.map(Into::into), refused: false, times: 1 };
+        let l = |host: &str, end: Option<&str>| Line { n: 1, app: 1, name: "Claude".into(), net: true, what: "connect".into(), target: host.into(), leads_to: end.map(Into::into), times: 1, ..Default::default() };
         let w = |host, end| Worth::of(&l(host, end), &Place::address(host), false, false);
         assert_eq!(w("s-cdn.example.com", Some("b-0.hexagon-cdn.com")), Some(Worth::Tracker));
         assert_eq!(w("a.example.com", Some("edge.other.net")), Some(Worth::Leads));

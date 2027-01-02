@@ -3,7 +3,7 @@
 use pcbash_settings::apply::{change, Saved};
 use pcbash_settings::demo::Demo;
 use pcbash_settings::facts::{Level, Verdict};
-use pcbash_settings::link::{Link, NoFacts, Watch};
+use pcbash_settings::link::{Link, NoFacts, Watch, KEEP};
 use pcbash_settings::rules::{self, Answer, Mode, Rules};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
@@ -33,12 +33,12 @@ fn it_reads_everything_and_then_what_is_new() {
     }
     let n = d.lines.len();
     let d = Arc::new(Mutex::new(d));
-    let w = Watch::start(Link::Pipe(serve("read", d.clone())), || {});
+    let w = Watch::start(Link::Pipe(serve("read", d.clone())), KEEP, || {});
     until("the whole log", || w.known().caught_up);
     {
         let k = w.known();
         assert_eq!(k.lines.len(), n);
-        assert!(k.lines.windows(2).all(|x| x[0].n + 1 == x[1].n), "none twice, none missing");
+        assert!(k.lines.iter().zip(k.lines.iter().skip(1)).all(|(a, b)| a.n + 1 == b.n), "none twice, none missing");
         assert!(k.filter_loaded() && k.network_loaded());
         assert_eq!(k.rules.as_ref().unwrap().apps().len(), 3);
     }
@@ -52,7 +52,7 @@ fn it_reads_everything_and_then_what_is_new() {
 #[test]
 fn a_log_that_began_again_is_read_again() {
     let d = Arc::new(Mutex::new(Demo::new(1_800_000_000)));
-    let w = Watch::start(Link::Pipe(serve("again", d.clone())), || {});
+    let w = Watch::start(Link::Pipe(serve("again", d.clone())), KEEP, || {});
     until("the log", || w.known().caught_up);
     {
         let mut d = d.lock().unwrap();
@@ -88,7 +88,7 @@ fn a_change_is_saved_only_over_what_the_user_saw() {
 
 #[test]
 fn nobody_there_is_not_protected() {
-    let w = Watch::start(Link::Pipe(r"\\.\pipe\pcbash-test-nobody".into()), || {});
+    let w = Watch::start(Link::Pipe(r"\\.\pipe\pcbash-test-nobody".into()), KEEP, || {});
     until("an answer", || w.known().status.is_some());
     assert!(!w.known().answering() && !w.known().filter_loaded());
     assert!(!w.known().details().is_empty());
@@ -97,7 +97,7 @@ fn nobody_there_is_not_protected() {
 #[test]
 fn marks_are_kept_for_the_user() {
     let d = Arc::new(Mutex::new(Demo::new(1_800_000_000)));
-    let w = Watch::start(Link::Pipe(serve("mine", d.clone())), || {});
+    let w = Watch::start(Link::Pipe(serve("mine", d.clone())), KEEP, || {});
     until("the user's file", || w.known().mine == Some(json!({})));
     let m = pcbash_settings::log::mark_seen(&json!({}), &[(1, "C:\\X".into())], 5);
     assert!(w.link.ask(&json!({ "do": "set-mine", "mine": m })).is_ok());
@@ -113,7 +113,7 @@ fn region_and_consent_are_saved_and_taken_back() {
     d.rules["apps"][0]["consent"] = json!({ "something-new": "x" });
     d.rules["apps"][0]["odd"] = json!([1]);
     let d = Arc::new(Mutex::new(d));
-    let w = Watch::start(Link::Pipe(serve("consent", d.clone())), || {});
+    let w = Watch::start(Link::Pipe(serve("consent", d.clone())), KEEP, || {});
     until("the facts", || w.known().facts().is_some());
     let verdict = |app: u64, fact: &str| {
         w.look();
@@ -167,7 +167,7 @@ fn an_older_service_says_nothing_about_facts() {
     let mut d = Demo::new(1_800_000_000);
     d.old = true;
     let d = Arc::new(Mutex::new(d));
-    let w = Watch::start(Link::Pipe(serve("old", d.clone())), || {});
+    let w = Watch::start(Link::Pipe(serve("old", d.clone())), KEEP, || {});
     until("the log", || w.known().caught_up);
     assert_eq!(w.known().facts, Some(Err(NoFacts::Old)));
     assert!(w.known().answering() && w.known().filter_loaded() && w.known().rules.is_some());

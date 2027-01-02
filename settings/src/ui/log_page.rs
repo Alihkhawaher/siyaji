@@ -15,7 +15,7 @@ impl App {
             if let Some(r) = self.rows.iter().filter(|r| r.n >= n).min_by_key(|r| r.n).cloned() {
                 return self.log_line(ui, &r);
             }
-            if !self.known.caught_up {
+            if self.still_reading() {
                 return soft(ui, t("state-asking"));
             }
             self.line = None;
@@ -77,7 +77,7 @@ impl App {
         }
         if list.is_empty() {
             let plain = self.filter.app.is_none() && self.filter.search.is_empty() && self.filter.days != 1;
-            let (head, text) = if !self.known.caught_up && self.known.answering() {
+            let (head, text) = if self.still_reading() && self.known.answering() {
                 (t("state-asking"), "")
             } else if plain && self.filter.tab == Tab::Worth {
                 (t("no-worth"), "")
@@ -215,8 +215,11 @@ impl App {
     }
 
     fn log_line(&mut self, ui: &mut Ui, r: &Row) {
-        if link(ui, t("back-log")) {
-            self.line = None;
+        if link(ui, if self.from_timeline.is_some() { t("back-timeline") } else { t("back-log") }) {
+            match self.from_timeline {
+                Some(app) => self.go(Page::Timeline(app)),
+                None => self.line = None,
+            }
             return;
         }
         ui.add_space(8.0);

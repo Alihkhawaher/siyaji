@@ -71,8 +71,8 @@ fn answered(a: &Value, mine: &Value, env: &Env) -> Vec<String> {
 impl Asker {
     /// `input`: the app in front and when the user last clicked or typed. `may`: no other question is open and Windows isn't quiet.
     #[allow(clippy::too_many_arguments)]
-    pub fn look(&mut self, lines: &[Line], env: &Env, r: &Rules, mine: &Value, input: Option<(u64, i64)>, now: i64, may: bool) -> Option<Question> {
-        let top = lines.last().map_or(0, |l| l.n);
+    pub fn look<'a>(&mut self, lines: impl DoubleEndedIterator<Item = &'a Line> + Clone, env: &Env, r: &Rules, mine: &Value, input: Option<(u64, i64)>, now: i64, may: bool) -> Option<Question> {
+        let top = lines.clone().next_back().map_or(0, |l| l.n);
         let seen = self.seen.replace(top)?;
         self.apps.retain(|id, _| r.app(*id).is_some_and(|a| rules::mode(a) == Mode::Ask));
         for a in r.apps().iter().filter(|a| rules::mode(a) == Mode::Ask) {
@@ -82,7 +82,7 @@ impl Asker {
                 one.waiting.clear();
                 continue;
             }
-            for l in lines.iter().rev().take_while(|l| l.n > seen).filter(|l| l.app == id && l.refused && !l.net && !l.command && !l.run && !l.fact) {
+            for l in lines.clone().rev().take_while(|l| l.n > seen).filter(|l| l.app == id && l.refused && !l.net && !l.command && !l.run && !l.fact) {
                 let Some(place) = askable(env, &l.target, &l.name) else { continue };
                 one.last_new = one.last_new.max(l.time);
                 let wanted = input.is_some_and(|(app, t)| app == id && (l.time - t).abs() <= WANTED);
@@ -197,11 +197,10 @@ mod tests {
             t
         }
         fn line(&mut self, time: i64, path: &str) {
-            self.lines.push(Line { n: self.lines.len() as u64 + 1, time, app: 1, name: "Claude".into(), net: false, command: false, run: false, fact: false, what: "read".into(), target: path.into(),
-                address: String::new(), leads_to: None, refused: true, times: 1 });
+            self.lines.push(Line { n: self.lines.len() as u64 + 1, time, app: 1, name: "Claude".into(), what: "read".into(), target: path.into(), refused: true, times: 1, ..Default::default() });
         }
         fn look(&mut self, now: i64, input: Option<i64>) -> Option<Vec<String>> {
-            self.asker.look(&self.lines, &Env::demo(), &self.rules, &self.mine, input.map(|t| (1, t)), now, true).map(|q| q.places)
+            self.asker.look(self.lines.iter(), &Env::demo(), &self.rules, &self.mine, input.map(|t| (1, t)), now, true).map(|q| q.places)
         }
     }
 
@@ -283,7 +282,7 @@ mod tests {
         }
         let mut t = Try::new();
         t.line(100, &format!("{U}\\Documents"));
-        assert_eq!(t.asker.look(&t.lines, &Env::demo(), &t.rules, &t.mine, None, 200, false), None);
+        assert_eq!(t.asker.look(t.lines.iter(), &Env::demo(), &t.rules, &t.mine, None, 200, false), None);
         assert!(t.look(201, None).is_some(), "the question waited");
     }
 }
