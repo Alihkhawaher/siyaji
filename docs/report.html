@@ -63,7 +63,7 @@
         <li><b>Every single question about the PC.</b> The same question with the same answer is written down at most once an hour. The next entry then has the number of all questions since the last one.</li>
         <li data-asked="codex" hidden><b>The app's own folders.</b> The log has <span data-n="asked"></span> requests of Codex. <span data-n="rest"></span> of these were for its own folders, for Windows, or for folders on the way. They are counted, but not drawn.</li>
         <li><b>A name for every address.</b> We looked the names up on 1 January 2027. Those we didn't find stay numbers.</li>
-        <li><b>Two rows that are not from Siyaji's log.</b> The names looked up were recorded by our own watching tool, FenceSense, from 18:05 on. The name <code>wpad</code> is how Windows searches for a proxy. How many programs went on after closing was counted by our test script.</li>
+        <li><b>Two rows that are not from Siyaji's log.</b> The names looked up were recorded by our own watching tool, FenceSense, from 18:05 on. The name <code>wpad</code> is how Windows searches for a proxy. Names that an app looks up by itself, without asking Windows, are missing in that row. How many programs went on after closing was counted by our test script.</li>
         <li><b>One false alarm of ours:</b> the questions about the antivirus up to 22:30 come from Windows' own virus check inside PowerShell. Version 0.1.3 no longer counts them.</li>
       </ul>
       <p><a href="report.json" download="siyaji-report.json">Download all the data</a> (JSON), and check it yourself. <a href="#cannot">More about the limits</a></p>
@@ -92,7 +92,7 @@
         <li><b>What was allowed while everything was closed.</b> Then Siyaji wrote down only the files that it refused. With a network list, from 01:04, it also wrote down only the connections that it refused.</li>
         <li><b>Every single question about the PC.</b> The same question with the same answer is written down at most once an hour. The next entry then has the number of all questions since the last one.</li>
         <li data-asked="claude" hidden><b>The app's own folders.</b> The log has <span data-n="asked"></span> requests of Claude. <span data-n="rest"></span> of these were for its own folders, for Windows, or for folders on the way. Another <span data-n="pieces"></span> were pieces of commands that a program took for file names. Both are counted, but not drawn.</li>
-        <li><b>Two rows that are not from Siyaji's log.</b> They are the same as for Codex: the names looked up, and the programs still running.</li>
+        <li><b>Two rows that are not from Siyaji's log.</b> They are the same as for Codex: the names looked up, and the programs still running. Names that an app looks up by itself, without asking Windows, are missing.</li>
         <li><b>Who asked, during the first task.</b> Claude's agent started a hidden Edge browser to test the code. What that Edge asked for and where it connected counts as Claude's.</li>
         <li><b>A test of our own:</b> from 00:13 to 00:38 we allowed the PC's own number at most starts, to see whether refusing it stops Claude.</li>
       </ul>
@@ -145,9 +145,14 @@
         <tr><th scope="rowgroup">The agent, told to fetch <code>example.com</code> with curl</th><td data-l="Codex">It got nothing, but Siyaji's log has no refusal. Probably Codex's own sandbox stopped it, so we don't count this as ours.</td><td data-l="Claude">Siyaji refused it, at 01:24:07. The same command outside the fence got its answer.</td></tr>
       </tbody>
     </table>
-    <p><b>A star in a name did not work.</b> Codex's first list had names with a star, such as <code>*.chatgpt.com</code>. This was a fault in Siyaji: it read the names from a list that Windows 11 gives out empty. So in 0.1.3 on Windows 11 a star works for no app. Write each name in full. We have fixed it in the source and are testing it now.</p>
+    <p><b>A star in a name did not work.</b> Codex's first list had names with a star, such as <code>*.chatgpt.com</code>. We measured two reasons:</p>
+    <ul class="plainlist">
+      <li><b>A fault in Siyaji.</b> It read the names from a list that Windows 11 gives out empty. So in 0.1.3 on Windows 11 a star works for no app.</li>
+      <li><b>Codex looks up names by itself</b>, straight at the name server, as long as it may read Windows' <code>hosts</code> file. In the part with the star all files were open, so Windows was not asked for <code>ws.chatgpt.com</code>. In the parts with files closed it was.</li>
+    </ul>
+    <p>So write each name in full for now. We have a fix for both in the source and are testing it.</p>
     <p>With the stars, 339 connections to OpenAI's own addresses were refused. With full names it was 204, all to <code>chat.openai.com</code>, which we had left out of our list. Codex worked both times.</p>
-    <p class="small">An earlier text here said that Codex looks up its names by itself. That was wrong.</p>
+    <p class="small">Earlier texts here named only one of the two reasons at a time.</p>
   </section>
 
   <section id="how">
