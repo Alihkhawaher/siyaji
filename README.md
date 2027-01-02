@@ -103,7 +103,7 @@ and download the data.
 | Windows' virus check behind the fence | Microsoft's own test words in a PowerShell, outside and under the rules of three regions | 4 tries, still refused each time |
 | The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and with 0.1.1 once by hand with the mouse | 0 wrong |
 | The same setup file without test mode | 58 checks in Windows Sandbox (Windows 10) | 0 wrong |
-| The code | 154 automatic tests | all pass |
+| The code | 176 automatic tests | all pass |
 
 Windows did not crash in any of these tests. The program that runs the virtual machine stopped once by itself, before the driver was installed.
 

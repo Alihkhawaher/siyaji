@@ -87,6 +87,7 @@ Check 'the rules stay without --remove-data' (Test-Path "$data\rules.json")
 Check 'with --remove-data they go too' ((Gone) -and $r.Code -eq 0 -and -not (Test-Path $data)) $r.Out
 New-Item -ItemType Directory $data | Out-Null; icacls $data /setowner WDAGUtilityAccount | Out-Null
 $r = Run $setup 'install --quiet'; Check 'a data folder that somebody else made is refused, and nothing stays' ($r.Code -eq 1 -and (Gone)) $r.Out
+Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue   # else the next test in this sandbox can't install
 $all = if ($tray) { 37 } else { 34 }   # a check that did not run is not a pass
 if ($tries -ne $all) { $bad++; "ONLY $tries OF $all CHECKS RAN" }
 "$tries tries, $bad wrong"
