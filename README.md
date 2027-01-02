@@ -11,7 +11,7 @@ Siyaji puts a fence around an app. The app opens only what you allow. Everything
 PC.
 
 **It works with any Windows app, not only AI apps.** Nothing in the filter is made for Claude or Codex; they are only the reason it was made.
-Tested so far with Claude.
+Tested so far with Claude and Codex, both signed in.
 
 [![An AI app inside a fence: the project is open to it, documents, photos, keys and other drives are closed](docs/pictures/share.png)](https://alihkhawaher.github.io/siyaji/)
 
@@ -97,12 +97,12 @@ and download the data.
 |---|---|---|
 | The filter alone | 28 tries to reach a closed file or use an open folder, each without rules, with rules, in monitor mode and after removal | 0 wrong |
 | All parts together | 29 checks with the real driver in a Windows 11 virtual machine | 0 wrong |
-| The network list | 30 checks with the real driver: programs that the app starts, IPv6, UDP, open connections, and the driver taken out and put back while programs connect | 0 wrong |
+| The network list | 38 checks with the real driver: programs that the app starts, IPv6, UDP, open connections, addresses with a star, forged answers, and the driver taken out and put back while programs connect | 0 wrong |
 | What an app asks about the PC | 43 checks with the real driver: every way of asking that Siyaji covers, each region, consent given and taken back | 0 wrong |
 | Windows' virus check behind the fence | Microsoft's own test words in a PowerShell, outside and under the rules of three regions | 4 tries, still refused each time |
 | The guide for [beta testers](#for-beta-testers) | The released setup file, every step in a fresh Windows 11: 19 checks, and with 0.1.1 once by hand with the mouse | 0 wrong |
 | The same setup file without test mode | 58 checks in Windows Sandbox (Windows 10) | 0 wrong |
-| The code | 149 automatic tests | all pass |
+| The code | 154 automatic tests | all pass |
 
 Windows did not crash in any of these tests. The program that runs the virtual machine stopped once by itself, before the driver was installed.
 
@@ -193,7 +193,7 @@ Not in the table: Windows' own lists, such as recent files, and Claude's own fol
 
 With that list Claude still opened its window. Signing in with that list was not tried; it may need hCaptcha.
 
-At nearly every start, 19 times from 1 January 22:57 to 2 January 01:22, Claude 20.12914.0 looked up `s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)). The name
+At 19 moments from 1 January 22:57 to 2 January 01:22, at 4 of the ten starts in a row, Claude 20.12914.0 looked up `s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)). The name
 still led to the same other address that night. The name server of our test network blocks it, so there was no connection to it.
 
 **This is not proof of spying.** The log shows what an app asked to open, not that it read or sent anything.
