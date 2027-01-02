@@ -20,13 +20,13 @@
 <link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/">
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="page.css?v=20270102a">
+<link rel="stylesheet" href="page.css?v=20270102b">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#start"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H14V14H2Z"/><circle class="dot" cx="8" cy="8" r="2.5"/></svg>سياجي</a>
   <nav aria-label="الصفحة">
-    <a href="#film">شاهده يعمل</a><a href="#protections">الحماية</a><a href="#tests">الاختبارات</a><a href="report.ar.html">التقرير</a><a href="#limits">الحدود</a><a href="#partner">نحتاج إليك</a>
+    <a href="#film">شاهده يعمل</a><a href="#app">البرنامج</a><a href="#protections">الحماية</a><a href="#tests">الاختبارات</a><a href="report.ar.html">التقرير</a><a href="#limits">الحدود</a><a href="#partner">نحتاج إليك</a>
   </nav>
   <a class="lang" href="./" lang="en" hreflang="en">English</a>
   <a class="button small" href="https://github.com/Alihkhawaher/siyaji/blob/main/README.ar.md">GitHub</a>
@@ -62,6 +62,48 @@
       <span class="name"></span>
     </div>
     <noscript><p class="nojs">يحتاج الشرح المتحرك إلى <bdi>JavaScript</bdi>. والشرح نفسه مكتوب في الأسفل، تحت <a href="#protections">الحماية</a>.</p></noscript>
+  </section>
+
+  <section class="tour" id="app" aria-label="البرنامج خطوة بخطوة">
+    <h2>شاهد البرنامج</h2>
+    <p>لـ«سياجي» نافذة واحدة. وهكذا تستخدمها خطوة بخطوة. الصور من البرنامج الحقيقي، والبيانات التي فيها مصطنعة. <span class="small">وهي من النسخة <bdi>0.1.4</bdi> التي ما زالت قيد الاختبار.</span></p>
+    <ol class="steps">
+      <li><h3><i>1</i>تطبيقاتك</h3>
+        <p>هنا كل تطبيق أضفته مع حالته: يحميه «سياجي»، أو يراقبه، أو هو غير محمي. والتطبيقات غير الموجودة في القائمة لا يمسّها شيء.</p>
+        <a class="shot" href="pictures/window-apps-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-apps-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-apps-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-apps-ar-dark.png"><img src="pictures/window-apps-ar-light.png" width="2000" height="1740" loading="lazy" alt="قائمة التطبيقات في «سياجي»: Claude محمي، وCodex تحت المراقبة، وNotes غير محمي. وبجانب العنوان زر إضافة تطبيق."></picture></a></li>
+      <li><h3><i>2</i>أضف تطبيقًا</h3>
+        <p>اختر برنامجًا. فيبيّن لك «سياجي» ما يستطيع فتحه من البداية: مجلداته، وملفاته المؤقتة، ومجلدي <bdi>Windows</bdi> و<bdi>Program Files</bdi>. وكل ما عدا ذلك مغلق.</p>
+        <a class="shot" href="pictures/window-add2-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-add2-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-add2-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-add2-ar-dark.png"><img src="pictures/window-add2-ar-light.png" width="2000" height="1740" loading="lazy" alt="سؤال «هل هذا صحيح؟» لتطبيق مصطنع اسمه Example Chat، وفيه المجلدات التي يستطيع فتحها من البداية، وعبارة «كل ما عدا ذلك مغلق»."></picture></a></li>
+      <li><h3><i>3</i>قرّر ما يُسمح له به</h3>
+        <p>«حماية» تغلق كل شيء ما عدا المجلدات التي تسمح بها. و«اسألني» تفعل الشيء نفسه، وتسألك عن المجلدات التي قد تريد فتحها. و«مراقبة» لتطبيق لا يبدأ: تكتب ما يحتاج إليه. وفي أسفل الصفحة تختار العناوين التي يستطيع الاتصال بها.</p>
+        <a class="shot" href="pictures/window-app-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-app-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-app-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-app-ar-dark.png"><img src="pictures/window-app-ar-light.png" width="2000" height="1740" loading="lazy" alt="صفحة Claude في «سياجي»: الخيارات الأربعة حماية واسألني ومراقبة وإيقاف، وتحتها المجلدات المفتوحة، ولكل منها قراءة وتغيير أو قراءة فقط."></picture></a></li>
+      <li><h3><i>4</i>شاهد ما طلبه</h3>
+        <p>بعد المراقبة يعرض «سياجي» الأماكن التي طلبها التطبيق. ولكل مكان إجابة آمنة مختارة من قبل. غيّر فقط ما تعرف أنه يحتاجه، ثم احفظ.</p>
+        <a class="shot" href="pictures/window-asked-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-asked-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-asked-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-asked-ar-dark.png"><img src="pictures/window-asked-ar-light.png" width="2000" height="1740" loading="lazy" alt="صفحة «ماذا طلب Codex؟»: بيانات Chrome وEdge مغلقة دائمًا، والمستندات وسطح المكتب تبقى مغلقة. وفي الأسفل زر حفظ وحماية."></picture></a></li>
+      <li><h3><i>5</i>ما يمكن أن يعرفه عن جهازك</h3>
+        <p>بعض الأسئلة تميّز جهازك من غيره. وتسري قواعد المنطقة التي اخترتها إلى أن تجيب بنفسك: السماح أو إبقاء الرفض.</p>
+        <a class="shot" href="pictures/window-facts-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-facts-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-facts-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-facts-ar-dark.png"><img src="pictures/window-facts-ar-light.png" width="2000" height="1740" loading="lazy" alt="صفحة «ماذا يمكن أن يعرف Claude عن هذا الجهاز؟»: ثلاث معلومات رُفضت لأول مرة، ولكل منها زرا السماح وإبقاء الرفض. وتحتها مجموعات من المعلومات مع مفتاح أوافق، وهو مطفأ."></picture></a></li>
+      <li><h3><i>6</i>السجل</h3>
+        <p>ما طلبته تطبيقاتك ولم تحصل عليه، ومتى، وكم مرة. ويعرض «يستحق نظرة» الطلبات غير المعتادة. وهذه إشارة وليست دليلًا.</p>
+        <a class="shot" href="pictures/window-worth-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-worth-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-worth-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-worth-ar-dark.png"><img src="pictures/window-worth-ar-light.png" width="2000" height="1740" loading="lazy" alt="السجل عند «يستحق نظرة»: طلبات مرفوضة للمفاتيح وبيانات المتصفح والمجلدات الشخصية وأداة تتبّع معروفة، ومع كل طلب وقته."></picture></a></li>
+      <li><h3><i>7</i>طلب واحد عن قرب</h3>
+        <p>اختر سطرًا في السجل لتقرأ ما معناه، وماذا حدث، وما لا يستطيع السجل أن يخبرك به. وتستطيع هناك أن تغيّر إجابتك.</p>
+        <a class="shot" href="pictures/window-line-ar-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-line-ar-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-line-ar-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-line-ar-dark.png"><img src="pictures/window-line-ar-light.png" width="2000" height="1740" loading="lazy" alt="سطر من السجل: طلب Claude فتح مفاتيح SSH، ورُفض الطلب. وتحته ما هذا، ولماذا يستحق نظرة، وما الذي لا نعرفه."></picture></a></li>
+    </ol>
   </section>
 
   <section id="any">
@@ -227,6 +269,7 @@
   </section>
 </main>
 <footer><p>برنامج «سياجي» مفتوح المصدر (<bdi>GPL-3.0</bdi>) وغير تجاري. ولا علاقة له بـ <bdi>Anthropic</bdi> أو <bdi>OpenAI</bdi>. لا تحفظ هذه الصفحة ملفات ارتباط، ولا تحمّل شيئًا من مواقع أخرى.</p></footer>
-<script src="page.js?v=20270102a"></script>
+<script src="page.js?v=20270102b"></script>
+<script src="tour.js?v=20270102b"></script>
 </body>
 </html>

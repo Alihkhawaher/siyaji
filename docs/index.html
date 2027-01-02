@@ -20,13 +20,13 @@
 <link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/">
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="page.css?v=20270102a">
+<link rel="stylesheet" href="page.css?v=20270102b">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#start"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H14V14H2Z"/><circle class="dot" cx="8" cy="8" r="2.5"/></svg>Siyaji</a>
   <nav aria-label="Page">
-    <a href="#film">See it work</a><a href="#protections">Protections</a><a href="#tests">Tests</a><a href="report.html">Report</a><a href="#limits">Limits</a><a href="#partner">Help wanted</a>
+    <a href="#film">See it work</a><a href="#app">The app</a><a href="#protections">Protections</a><a href="#tests">Tests</a><a href="report.html">Report</a><a href="#limits">Limits</a><a href="#partner">Help wanted</a>
   </nav>
   <a class="lang" href="ar.html" lang="ar" hreflang="ar">العربية</a>
   <a class="button small" href="https://github.com/Alihkhawaher/siyaji">GitHub</a>
@@ -62,6 +62,48 @@
       <span class="name"></span>
     </div>
     <noscript><p class="nojs">The animated explanation needs JavaScript. The same is written below, under <a href="#protections">Protections</a>.</p></noscript>
+  </section>
+
+  <section class="tour" id="app" aria-label="The app, step by step">
+    <h2>See the app</h2>
+    <p>Siyaji has one window. This is how you use it, step by step. The pictures are from the real program, with made-up data. <span class="small">They show version 0.1.4, which is still being tested.</span></p>
+    <ol class="steps">
+      <li><h3><i>1</i>Your apps</h3>
+        <p>Here is every app you added, with its state: protecting, monitoring, or not protected. Apps that are not in the list are not touched.</p>
+        <a class="shot" href="pictures/window-apps-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-apps-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-apps-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-apps-en-dark.png"><img src="pictures/window-apps-en-light.png" width="2000" height="1740" loading="lazy" alt="Siyaji&#x27;s list of apps: Claude is protected, Codex is being monitored, Notes is not protected. Beside the title is the button Add an app."></picture></a></li>
+      <li><h3><i>2</i>Add an app</h3>
+        <p>Choose a program. Siyaji shows what it can open from the start: its own folders, its temporary files, Windows and Program Files. Everything else is closed.</p>
+        <a class="shot" href="pictures/window-add2-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-add2-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-add2-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-add2-en-dark.png"><img src="pictures/window-add2-en-light.png" width="2000" height="1740" loading="lazy" alt="The question &quot;Is this right?&quot; for the made-up app Example Chat, with the folders it can open from the start and the sentence &quot;Everything else is closed.&quot;"></picture></a></li>
+      <li><h3><i>3</i>Decide what it may do</h3>
+        <p>"Protect" closes everything but the folders you allow. "Ask me" does the same and asks you about folders you may want to open. "Monitor" is for an app that doesn't start: it writes down what the app needs. Further down you choose which addresses it may reach.</p>
+        <a class="shot" href="pictures/window-app-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-app-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-app-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-app-en-dark.png"><img src="pictures/window-app-en-light.png" width="2000" height="1740" loading="lazy" alt="Claude&#x27;s page in Siyaji: the four choices Protect, Ask me, Monitor and Off, and below them the open folders, each with Read and change or Read only."></picture></a></li>
+      <li><h3><i>4</i>See what it asked for</h3>
+        <p>After monitoring, Siyaji lists the places the app asked for. A safe answer is already chosen for each one. Change only what you know it needs, then save.</p>
+        <a class="shot" href="pictures/window-asked-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-asked-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-asked-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-asked-en-dark.png"><img src="pictures/window-asked-en-light.png" width="2000" height="1740" loading="lazy" alt="The page &quot;What did Codex ask for?&quot;: the data of Chrome and Edge are set to Always closed, Documents and Desktop to Keep closed. Below is the button Save and protect."></picture></a></li>
+      <li><h3><i>5</i>What it may know about this PC</h3>
+        <p>Some questions tell your PC apart from others. The rules of the region you chose count until you answer yourself: allow, or keep refused.</p>
+        <a class="shot" href="pictures/window-facts-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-facts-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-facts-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-facts-en-dark.png"><img src="pictures/window-facts-en-light.png" width="2000" height="1740" loading="lazy" alt="The page &quot;What may Claude know about this PC?&quot;: three facts are newly refused, each with the buttons Allow and Keep refused. Below are groups of facts with the switch I agree, which is off."></picture></a></li>
+      <li><h3><i>6</i>The log</h3>
+        <p>What your apps asked for and did not get, when, and how often. "Worth a look" shows the unusual requests. That is a hint, not proof.</p>
+        <a class="shot" href="pictures/window-worth-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-worth-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-worth-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-worth-en-dark.png"><img src="pictures/window-worth-en-light.png" width="2000" height="1740" loading="lazy" alt="Siyaji&#x27;s log at Worth a look: refused requests for keys, browser data, personal folders and a known tracker, each with its time."></picture></a></li>
+      <li><h3><i>7</i>One request up close</h3>
+        <p>Choose a line in the log to read what it means, what happened, and what the log can't tell you. You can change your answer there.</p>
+        <a class="shot" href="pictures/window-line-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-line-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-line-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-line-en-dark.png"><img src="pictures/window-line-en-light.png" width="2000" height="1740" loading="lazy" alt="One line of the log: Claude asked to open SSH keys. It was refused. Below it says what this is, why it is worth a look, and what isn&#x27;t known."></picture></a></li>
+    </ol>
   </section>
 
   <section id="any">
@@ -227,6 +269,7 @@
   </section>
 </main>
 <footer><p>Siyaji is open source (GPL-3.0) and not commercial. It is not connected to Anthropic or OpenAI. This page sets no cookies and loads nothing from other sites.</p></footer>
-<script src="page.js?v=20270102a"></script>
+<script src="page.js?v=20270102b"></script>
+<script src="tour.js?v=20270102b"></script>
 </body>
 </html>
