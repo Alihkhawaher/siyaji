@@ -20,7 +20,7 @@
 <link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/report.html">
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/report.ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="page.css?v=20270102b">
+<link rel="stylesheet" href="page.css?v=20270103a">
 <link rel="stylesheet" href="report.css?v=20270102e">
 </head>
 <body class="report">
@@ -151,7 +151,7 @@
       <li><b>Codex looks up names by itself</b>, straight at the name server, as long as it may read Windows' <code>hosts</code> file. In the part with the star all files were open, so Windows was not asked for <code>ws.chatgpt.com</code>. In the parts with files closed it was.</li>
     </ul>
     <p><b>Since 0.1.4 a star works.</b> Siyaji hears from Windows which names programs look up, and checks each one with a question of its own. An app with a star in its list has to ask Windows, so tools such as <code>nslookup</code> don't work inside it. The first try can fail: Codex was refused <code>ws.chatgpt.com</code> for about three seconds at the start, then it connected. If an address never works, write its name in full.</p>
-    <p>That test of 2 January is not in the timeline above. It used a build of the same source as 0.1.4. Claude was not tested again with 0.1.4.</p>
+    <p>That test of 2 January is not in the timeline above. It used a build of the same source as 0.1.4. Claude was not tested with 0.1.4 or 0.1.5.</p>
     <p>With the stars in 0.1.3, 339 connections to OpenAI's own addresses were refused. With full names it was 204, all to <code>chat.openai.com</code>, which we had left out of our list. Codex worked both times.</p>
     <p class="small">Earlier texts here named only one of the two reasons at a time.</p>
   </section>

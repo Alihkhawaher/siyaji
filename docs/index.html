@@ -20,7 +20,7 @@
 <link rel="alternate" hreflang="en" href="https://alihkhawaher.github.io/siyaji/">
 <link rel="alternate" hreflang="ar" href="https://alihkhawaher.github.io/siyaji/ar.html">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="page.css?v=20270102b">
+<link rel="stylesheet" href="page.css?v=20270103a">
 </head>
 <body>
 <header class="top">
@@ -37,7 +37,7 @@
     <h1>Your AI app works.<br>Your files stay yours.</h1>
     <p class="lead">Siyaji is Arabic for "my fence". Like the one around your house: nobody comes in unless you let them. It puts a fence around any app on Windows. The app opens only what you allow. Everything else is refused and written to a log on your PC.</p>
     <p class="go"><a class="button" href="#film">See how it works</a><a class="button plain" href="https://github.com/Alihkhawaher/siyaji">Read the code</a></p>
-    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try version 0.1.4</a>.</span></p>
+    <p class="state"><span class="badge look"><svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L15 14H1Z"/><path d="M8 6V9.5"/><circle class="dot" cx="8" cy="11.8" r=".9"/></svg>Early development</span> <span>Not for everyday PCs yet. <a href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Beta testers can try version 0.1.5</a>.</span></p>
   </section>
 
   <!-- the film: page.js draws every moment of it from its time; no video -->
@@ -66,7 +66,7 @@
 
   <section class="tour" id="app" aria-label="The app, step by step">
     <h2>See the app</h2>
-    <p>Siyaji has one window. This is how you use it, step by step. The pictures are from the real program, with made-up data. <span class="small">They show version 0.1.4.</span></p>
+    <p>Siyaji has one window. This is how you use it, step by step. The pictures are from the real program, with made-up data. <span class="small">They show version 0.1.5.</span></p>
     <ol class="steps">
       <li><h3><i>1</i>Your apps</h3>
         <p>Here is every app you added, with its state: protecting, monitoring, or not protected. Apps that are not in the list are not touched.</p>
@@ -103,6 +103,16 @@
         <a class="shot" href="pictures/window-line-en-light.png"><picture>
           <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-line-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-line-en-narrow-light.png" width="1200" height="1740">
           <source media="(prefers-color-scheme:dark)" srcset="pictures/window-line-en-dark.png"><img src="pictures/window-line-en-light.png" width="2000" height="1740" loading="lazy" alt="One line of the log: Claude asked to open SSH keys. It was refused. Below it says what this is, why it is worth a look, and what isn&#x27;t known."></picture></a></li>
+      <li><h3><i>8</i>The timeline</h3>
+        <p>Choose an app and see what it asked for, and when: files, connections and questions about your PC. Zoom in and click a mark to read more. Write down what you did, such as "I gave it a task". Then you can tell what the app did by itself.</p>
+        <a class="shot" href="pictures/window-timeline-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-timeline-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-timeline-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-timeline-en-dark.png"><img src="pictures/window-timeline-en-light.png" width="2000" height="1740" loading="lazy" alt="The timeline of Codex over one made-up day: a row for each kind of file, for addresses and for facts about the PC. Marks show what it asked for and what was refused. Little flags show the notes."></picture></a></li>
+      <li><h3><i>9</i>Save it as a report</h3>
+        <p>Save the whole time or only what you see. You get one file for your browser. It works without the internet, and Siyaji sends it nowhere. It holds names of your files: let Siyaji shorten them, and look at the file before you share it.</p>
+        <a class="shot" href="pictures/window-timeline-save-en-light.png"><picture>
+          <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="pictures/window-timeline-save-en-narrow-dark.png" width="1200" height="1740"><source media="(max-width:640px)" srcset="pictures/window-timeline-save-en-narrow-light.png" width="1200" height="1740">
+          <source media="(prefers-color-scheme:dark)" srcset="pictures/window-timeline-save-en-dark.png"><img src="pictures/window-timeline-save-en-light.png" width="2000" height="1740" loading="lazy" alt="The question &quot;Save as a report&quot;: the whole time or only what you see now, shorten the names or keep them, and the buttons Save and open, Choose a place and Cancel."></picture></a></li>
     </ol>
   </section>
 
@@ -130,21 +140,22 @@
     <h2>Protections</h2>
     <h3>Three layers</h3>
     <ul class="cards three">
-      <li><h3>1. Your files</h3><p>What the app opens. It gets its own folders, Windows' folders and those you allow.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>2. Its connections</h3><p>Where it connects. Siyaji can write this down, or allow only the addresses on your list.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>3. What it asks about your PC</h3><p>For example the PC's own number, the list of installed programs, the antivirus, the BIOS. You choose the region whose rules count. Where they ask for your consent, it is off until you give it, for each kind of data. Siyaji refuses openly, never with a false answer, and tells you.</p><span class="badge ok">Available in 0.1.4</span></li>
+      <li><h3>1. Your files</h3><p>What the app opens. It gets its own folders, Windows' folders and those you allow.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>2. Its connections</h3><p>Where it connects. Siyaji can write this down, or allow only the addresses on your list.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>3. What it asks about your PC</h3><p>For example the PC's own number, the list of installed programs, the antivirus, the BIOS. You choose the region whose rules count. Where they ask for your consent, it is off until you give it, for each kind of data. Siyaji refuses openly, never with a false answer, and tells you.</p><span class="badge ok">Available in 0.1.5</span></li>
     </ul>
     <p class="small">The third layer came with 0.1.3. <b>It can't see or refuse every way of asking.</b> It doesn't refuse questions to Windows' own query service (WMI), direct calls into Windows, or what a web page reads inside the app. The rules for each region are our own reading, not legal advice.</p>
     <h3 class="parts">The parts</h3>
-    <ul class="cards">
-      <li><h3>File filter</h3><p>Everything is closed unless you allow it. Per folder: read only, or read and write.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Monitor mode</h3><p>Writes down what the app asks for. Only "never" folders stay closed. Then you choose.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Log</h3><p>Every refusal: when, which program, and which file, address or question about your PC. Since 0.1.4 it also shows the names of addresses, where Siyaji knows them. It never leaves your PC.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. A star stands for all names below an address: <code>*.openai.com</code>. The list also counts for every program that the app starts.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company. It works for an app with a network list or network monitoring, and only when Siyaji knows the name behind an address.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge ok">Available in 0.1.4</span></li>
-      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge ok">Available in 0.1.4</span></li>
+    <ul class="cards nine">
+      <li><h3>File filter</h3><p>Everything is closed unless you allow it. Per folder: read only, or read and write.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Never folders</h3><p>Always closed, also inside a folder you allowed. For keys and private documents.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Monitor mode</h3><p>Writes down what the app asks for. Only "never" folders stay closed. Then you choose.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Log</h3><p>Every refusal: when, which program, and which file, address or question about your PC. Since 0.1.4 it also shows the names of addresses, where Siyaji knows them. It never leaves your PC.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Timeline</h3><p>What each app asked for, and when, for all three layers. Zoom in, and add your own notes. Save it as one file that works without the internet, with names shortened if you like. This is its first version.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Network filter</h3><p>A list of allowed addresses per app, for example only OpenAI for Codex. A star stands for all names below an address: <code>*.openai.com</code>. The list also counts for every program that the app starts.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Resolver check</h3><p>Finds addresses that look like the maker's but lead to another company. It works for an app with a network list or network monitoring, and only when Siyaji knows the name behind an address.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Settings program</h3><p>Add apps, choose folders, read the log, and see what is worth a look.</p><span class="badge ok">Available in 0.1.5</span></li>
+      <li><h3>Run in sandbox</h3><p>Right-click any program to start it behind the fence.</p><span class="badge ok">Available in 0.1.5</span></li>
     </ul>
     <div class="promise">
       <h3>What it will never do</h3>
@@ -164,24 +175,26 @@
     <div class="went">
       <div><h3>How it went</h3><ul class="plainlist">
         <li><b>All parts together:</b> 29 checks with the real driver, 0 wrong. One early run showed 1 wrong, because the test looked at the log too soon; three repeats were clean.</li>
-        <li><b>The network list:</b> 38 checks with the real driver, 0 wrong. New among them: addresses with a star, forged answers, and names in the log. Another 25 in Windows Sandbox on Windows 10, without the driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. Since 0.1.2 none does.</li>
+        <li><b>The network list:</b> 38 checks with the real driver, 0 wrong. Among them: addresses with a star, forged answers, and names in the log. Another 25 in Windows Sandbox on Windows 10, without the driver, 0 wrong. In 0.1.1, 19 of 40 first connections of a started program got through. Since 0.1.2 none does.</li>
         <li><b>What an app asks about the PC:</b> 43 checks with the real driver, 0 wrong. The Edge browser still loaded a web page under the rules of the EU, Saudi Arabia and California, with no consent given.</li>
         <li><b>Windows' virus check behind the fence:</b> 4 tries, 0 wrong.</li>
         <li><b>Claude and Codex, signed in, with 0.1.3:</b> with everything closed but one project and questions about the PC refused, both start and their agents work. Of Claude's five starts without consent under the EU's rules, the first failed. We don't know why.</li>
         <li><b>Both with a network list, with 0.1.3:</b> allowed only their maker's addresses, both opened and their agents did a small task. Among the refused were Datadog, Google and Sentry. <a href="report.html#list">More</a></li>
-        <li><b>A star in an address works since 0.1.4.</b> The first try can fail. Codex was refused <code>ws.chatgpt.com</code> for about three seconds at the start, then it connected. An app with a star in its list has to ask Windows for names, so tools such as <code>nslookup</code> don't work inside it. Claude was not tested again with 0.1.4.</li>
+        <li><b>A star in an address works since 0.1.4.</b> The first try can fail. Codex was refused <code>ws.chatgpt.com</code> for about three seconds at the start, then it connected. An app with a star in its list has to ask Windows for names, so tools such as <code>nslookup</code> don't work inside it. Claude was not tested with 0.1.4 or 0.1.5.</li>
         <li><b>The guide for beta testers:</b> 19 checks, and with 0.1.1 once by hand, 0 wrong.</li>
-        <li><b>The setup:</b> 7 checks as an update from 0.1.3 and 58 without test mode, 0 wrong.</li>
-        <li><b>The code:</b> 154 automatic tests, all pass.</li>
+        <li><b>The setup:</b> 7 checks as an update from 0.1.4 and 58 without test mode, 0 wrong.</li>
+        <li><b>The timeline in the app:</b> 39 checks in Windows Sandbox, 0 wrong. We also tried it with the real log of our tests with Codex and Claude, over 60,000 lines. With 0.1.5, Codex started, and its new entries stood on the timeline. We gave it no new task.</li>
+        <li><b>The code:</b> 176 automatic tests, all pass.</li>
         <li>Windows did not crash. The eight faults that these tests found are fixed.</li>
       </ul></div>
       <div><h3>Still to be tested</h3><ul class="plainlist">
         <li>Windows 10 with the driver, real PCs, other security programs, and Windows' "Memory integrity" switched on.</li>
         <li>A week of normal work.</li>
+        <li>The timeline on a touch screen.</li>
         <li>No person outside the project has reviewed the driver.</li>
       </ul></div>
     </div>
-    <p><b>You have an older version? Please update.</b> In 0.1.2, a PowerShell behind the fence ran without Windows' virus check, so update from there in any case. In 0.1.3, a star in an address did nothing on Windows 11. Run the <a href="https://github.com/Alihkhawaher/siyaji/releases/tag/v0.1.4-beta">new setup</a> over the old one; your rules stay.</p>
+    <p><b>You have an older version? Please update.</b> In 0.1.2, a PowerShell behind the fence ran without Windows' virus check, so update from there in any case. In 0.1.3, a star in an address did nothing on Windows 11. The timeline is new in 0.1.5. Run the <a href="https://github.com/Alihkhawaher/siyaji/releases/tag/v0.1.5-beta">new setup</a> over the old one; your rules stay.</p>
     <p class="go"><a class="button" href="https://github.com/Alihkhawaher/siyaji#for-beta-testers">Try it as a beta tester</a><a class="button plain" href="report.html">The test report, minute by minute</a></p>
     <div class="asked">
       <h3>What Claude asked for in its first 30 seconds, and did not get</h3>
