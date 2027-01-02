@@ -1,18 +1,15 @@
 //! The addresses behind the allowed names, and the names behind the addresses for the log.
 
-use crate::filter::wide;
-use crate::resolver::{judge, look_up_cached, under, Answer, Verdict};
+use super::heard::Heard;
+use crate::resolver::{judge, under, Answer, Verdict};
 use crate::filter::Res;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::ffi::c_void;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::ptr::{null, null_mut};
-use windows_sys::Win32::NetworkManagement::Dns::{DnsFree, DnsFreeFlat, DNS_TYPE_A, DNS_TYPE_AAAA, DNS_TYPE_CNAME};
+use std::ptr::null;
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GetAdaptersAddresses, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_FRIENDLY_NAME, GAA_FLAG_SKIP_MULTICAST, GAA_FLAG_SKIP_UNICAST, IP_ADAPTER_ADDRESSES_LH,
 };
 use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6, SOCKADDR_IN, SOCKADDR_IN6};
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
 /// Big sites give other addresses with every answer, and the app may still use one of the last answer. So an address stays allowed for
 /// this many seconds after its answer has run out.
@@ -41,11 +38,21 @@ pub struct Names {
     names: BTreeMap<String, Name>,
     /// The name that was last seen with an address, and where it ends.
     hosts: HashMap<IpAddr, (String, Option<String>)>,
+    /// What programs on this PC have looked up, the addresses it is said to have, and until when it is of use. Only hints (`heard`).
+    recent: BTreeMap<String, (u64, BTreeSet<IpAddr>)>,
+    /// Heard, and needed: to be asked at once.
+    ask: BTreeSet<String>,
 }
+
+/// How long a name that was heard is kept, in seconds: the log comes a moment after it.
+const RECENT: u64 = 300;
+/// A program on a list can have any number of names looked up. A star allows at most so many.
+const MOST: usize = 2000;
 
 impl Names {
     pub fn learn(&mut self, name: &str, answer: &Res<Answer>, now: u64) {
         let verdict = judge(name, answer);
+        self.ask.remove(name);
         let n = self.names.entry(name.into()).or_insert_with(|| Name { verdict: verdict.clone(), chain: vec![], addresses: BTreeMap::new(), next: 0 });
         match answer {
             Ok(a) => {
@@ -86,60 +93,51 @@ impl Names {
         self.hosts.get(a)
     }
 
-    /// Reads what Windows has looked up for all programs. `want`: only the names it says yes to.
-    pub fn learn_from_windows(&mut self, now: u64, want: impl Fn(&str) -> bool) {
-        for name in windows_cache().iter().filter(|n| want(n)) {
-            if let Ok(a) = look_up_cached(name) {
-                self.learn(name, &Ok(a), now);
+    /// Names that somebody on this PC has just looked up. Those that a star allows are asked for at once: the app connects in the next moment.
+    pub fn heard(&mut self, heard: Heard, entries: &[String], now: u64) {
+        for (name, addresses) in heard {
+            if entries.iter().any(|e| e.starts_with("*.") && listed(e, &name)) && (self.names.len() < MOST || self.names.contains_key(&name)) {
+                self.want(&name, now);
             }
+            let r = self.recent.entry(name).or_default();
+            r.0 = now + RECENT;
+            r.1.extend(addresses);
         }
+        if self.recent.len() > 3 * MOST {
+            self.recent.clear();
+        }
+    }
+
+    fn want(&mut self, name: &str, now: u64) {
+        if self.names.get(name).is_none_or(|n| n.next <= now) {
+            self.ask.insert(name.into());
+        }
+    }
+
+    /// The log has an address without a name. True: a name was heard for it and is asked for now, so it is worth waiting a moment.
+    pub fn seek(&mut self, a: &IpAddr, now: u64) -> bool {
+        let with: Vec<String> = self.recent.iter().filter(|(_, r)| r.0 > now && r.1.contains(a)).map(|(n, _)| n.clone()).take(4).collect();
+        with.iter().for_each(|n| self.want(n, now));
+        with.iter().any(|n| self.ask.contains(n))
+    }
+
+    /// The names to ask for now. They are out of the list: an answer, or none, is the end of it.
+    pub fn to_ask(&mut self) -> BTreeSet<String> {
+        let some: BTreeSet<String> = self.ask.iter().take(32).cloned().collect();
+        self.ask.retain(|n| !some.contains(n));
+        some
     }
 
     pub fn clean_up(&mut self, now: u64, entries: &[String]) {
         for n in self.names.values_mut() {
             n.addresses.retain(|_, until| *until > now);
         }
+        self.recent.retain(|_, r| r.0 > now);
         self.names.retain(|n, x| !x.addresses.is_empty() || entries.iter().any(|e| listed(e, n)));
         if self.hosts.len() > 20_000 {
             self.hosts.clear();
         }
     }
-}
-
-#[repr(C)]
-struct CacheEntry {
-    next: *mut CacheEntry,
-    name: *mut u16,
-    kind: u16,
-    length: u16,
-    flags: u32,
-}
-
-/// The names in Windows' own list of answers (`ipconfig /displaydns`). The function isn't documented; if it is gone, `*.` entries find
-/// nothing and the log shows addresses without names. Nothing opens by mistake.
-fn windows_cache() -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
-    unsafe {
-        let Some(f) = GetProcAddress(LoadLibraryW(wide("dnsapi.dll").as_ptr()), c"DnsGetCacheDataTable".as_ptr().cast()) else { return names };
-        let f: unsafe extern "system" fn(*mut *mut CacheEntry) -> i32 = std::mem::transmute(f);
-        let mut e: *mut CacheEntry = null_mut();
-        if f(&mut e) == 0 {
-            return names;
-        }
-        while let Some(x) = e.as_ref() {
-            if !x.name.is_null() {
-                let n = (0..).take_while(|i| *x.name.add(*i) != 0).count();
-                if [DNS_TYPE_A, DNS_TYPE_AAAA, DNS_TYPE_CNAME].contains(&x.kind) {
-                    names.insert(String::from_utf16_lossy(std::slice::from_raw_parts(x.name, n)).to_ascii_lowercase());
-                }
-                DnsFree(x.name as *const c_void, DnsFreeFlat);
-            }
-            let next = x.next;
-            DnsFree(e as *const c_void, DnsFreeFlat);
-            e = next;
-        }
-    }
-    names
 }
 
 /// The name servers this PC uses.
@@ -188,14 +186,64 @@ mod tests {
         x.iter().map(|s| s.to_string()).collect()
     }
 
-    /// Needs a network: cargo test -- --ignored. Says only how many names there are, not which.
+    fn heard(x: &[(&str, &str)]) -> Heard {
+        x.iter().map(|(n, a)| (n.to_string(), a.split(' ').map(|a| a.parse().unwrap()).collect())).collect()
+    }
+
     #[test]
-    #[ignore]
-    fn windows_list_has_a_name_that_was_just_looked_up() {
-        crate::resolver::look_up("www.example.com").unwrap();
-        let all = windows_cache();
-        println!("{} names, cached answer: {:?}", all.len(), look_up_cached("www.example.com"));
-        assert!(all.contains("www.example.com"));
+    fn a_star_allows_a_heard_name_only_after_our_own_question() {
+        let (mut n, allow) = (Names::default(), list(&["*.chatgpt.com", "claude.ai"]));
+        n.heard(heard(&[("other.example.com", "192.0.2.8"), ("chatgpt.com", "192.0.2.9")]), &allow, 0);
+        assert!(n.to_ask().is_empty(), "the star doesn't stand for the name itself");
+        // the event says 192.0.2.66, which the name doesn't have: a program could have written that
+        n.heard(heard(&[("ws.chatgpt.com", "192.0.2.66 192.0.2.7")]), &allow, 1);
+        assert!(n.allowed(&allow, 1).is_empty(), "an event opens nothing");
+        assert_eq!(n.to_ask(), ["ws.chatgpt.com".to_string()].into());
+        assert!(n.to_ask().is_empty(), "once");
+        n.learn("ws.chatgpt.com", &answer(&[], &["192.0.2.7"]), 1);
+        assert_eq!(n.allowed(&allow, 2), ["192.0.2.7".parse().unwrap()].into());
+        // heard again while the answer holds: nobody is asked
+        n.heard(heard(&[("ws.chatgpt.com", "192.0.2.7")]), &allow, 30);
+        assert!(n.to_ask().is_empty());
+        n.heard(heard(&[("ws.chatgpt.com", "192.0.2.7")]), &allow, 100);
+        assert_eq!(n.to_ask().len(), 1);
+    }
+
+    #[test]
+    fn a_name_stands_in_the_log_only_if_it_is_confirmed() {
+        let (mut n, real, false_one) = (Names::default(), "192.0.2.7".parse().unwrap(), "192.0.2.66".parse().unwrap());
+        n.heard(heard(&[("good.example.com", "192.0.2.7 192.0.2.66")]), &[], 0);
+        assert!(n.seek(&real, 1) && n.seek(&false_one, 1) && !n.seek(&"192.0.2.99".parse().unwrap(), 1));
+        assert!(n.host(&real).is_none());
+        assert_eq!(n.to_ask().len(), 1);
+        n.learn("good.example.com", &answer(&[], &["192.0.2.7"]), 1);
+        assert_eq!(n.host(&real).unwrap().0, "good.example.com");
+        assert!(n.host(&false_one).is_none() && !n.seek(&false_one, 2), "and nobody waits for it again");
+    }
+
+    #[test]
+    fn a_heard_name_that_leads_to_a_tracker_stays_closed() {
+        let (mut n, allow) = (Names::default(), list(&["*.anthropic.com"]));
+        n.heard(heard(&[("s-cdn.anthropic.com", "34.54.194.141")]), &allow, 0);
+        assert_eq!(n.to_ask().len(), 1);
+        n.learn("s-cdn.anthropic.com", &answer(&["b-0.hexagon-cdn.com"], &["34.54.194.141"]), 0);
+        assert!(n.allowed(&allow, 1).is_empty());
+    }
+
+    #[test]
+    fn a_flood_of_names_ends_somewhere() {
+        let (mut n, allow) = (Names::default(), list(&["*.example.com"]));
+        for k in 0..8u32 {
+            n.heard((0..1000).map(|i| (format!("n{k}-{i}.example.com"), ["192.0.2.7".parse().unwrap()].into())).collect(), &allow, 0);
+            loop {
+                let some = n.to_ask();
+                if some.is_empty() {
+                    break;
+                }
+                some.iter().for_each(|x| n.learn(x, &answer(&[], &["192.0.2.7"]), 0));
+            }
+        }
+        assert!(n.names.len() <= MOST + 1000 && n.recent.len() <= 3 * MOST, "{} {}", n.names.len(), n.recent.len());
     }
 
     #[test]

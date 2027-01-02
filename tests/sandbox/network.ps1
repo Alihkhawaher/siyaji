@@ -27,9 +27,6 @@ function Serve {
   $end = (Get-Date).AddSeconds(20)
   while (-not (Select-String '^ready' $log -Quiet -ErrorAction SilentlyContinue)) { if ($script:server.HasExited -or (Get-Date) -gt $end) { throw "the filter did not start: $(Get-Content C:\t\error.txt -Raw)" }; Start-Sleep -Milliseconds 100 }
 }
-# names in the log and *.names come from Windows' list of answers; the sandbox can have none
-[void][Net.Dns]::GetHostAddresses('example.com'); $list = [bool](ipconfig /displaydns | Select-String 'example')
-function Skip($what) { "skip   ${what}: Windows here keeps no list of DNS answers" }
 $open = '(?s)^(?!.*(refused|error|not found)).*open'
 
 # a name server at home can block the tracker's name; then there is nothing that the filter could refuse, and the checks with it are left out
@@ -59,7 +56,7 @@ Expect 'an app''s connection from before the filter' (Get-Content $([void]$hold.
 Expect 'the same of a program that is not listed' (Get-Content $([void]$holdFree.WaitForExit(15000); 'C:\t\hold-free.txt')) 'open to the end'
 Start-Sleep -Milliseconds 500
 if ($there) { Expect 'the log has the name and where it leads' (Get-Content $log | Select-String '"host":"s-cdn') '"leads-to":"b-0\.hexagon-cdn\.com"' }
-if (-not $list) { Skip 'the log has the name of one that is not listed' } else { Expect 'the log has the name of one that is not listed' (Get-Content $log | Select-String '"host":"www\.microsoft\.com"') '"refused":true' }
+Expect 'the log has the name of one that is not listed' (Get-Content $log | Select-String '"host":"www\.microsoft\.com"') '"refused":true'
 $early = 1..5 | ForEach-Object { & $app run $child try 0 $bad }
 "info   child that connects at once, 5 times: $(@($early -match 'refused').Count) refused, $(@($early -match 'open').Count) got through"
 
@@ -80,7 +77,7 @@ if (-not $there) { Expect 'and written down, without the listed name' (Get-Conte
 
 '--- allow list: *.microsoft.com'
 Rules '{"mode":"allow-list","allow":["*.microsoft.com"]}'
-if (-not $list) { Skip 'app, listed name, second try' } else { Expect 'app, listed name, second try' $(& $app try 0 'learn.microsoft.com:443' | Out-Null; & $app try 1500 'learn.microsoft.com:443') $open }
+Expect 'app, listed name, second try' $(& $app try 0 'learn.microsoft.com:443' | Out-Null; & $app try 1500 'learn.microsoft.com:443') $open
 Expect 'app, other name' (& $app try 0 $good) 'refused$'
 
 $p = Get-Process -Id $script:server.Id

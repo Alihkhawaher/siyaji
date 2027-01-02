@@ -26,7 +26,9 @@
 //! - **Shared hosts: allowing a name allows its address, and with it every other site on that address.** Big hosts (Cloudflare, Google,
 //!   Amazon) put thousands of sites on one. An app could reach those too.
 //! - The app can get an address that we haven't seen yet. It is refused once; then the name is looked up again and the next try goes through.
-//!   `*.example.com` can't be looked up at all: it works only for names that Windows' own resolver was asked for, and the first try often fails.
+//!   `*.example.com` can't be looked up at all: its names are taken from what programs on this PC have Windows look up (`heard`). The app connects a moment
+//!   after the answer, so the first try can fail. A program with a resolver of its own is not heard. So with a star in its list an app may not ask the name
+//!   servers itself: ChatGPT and other Chromium programs then ask Windows (measured; they use their own only while they may read the hosts file).
 //! - Looking names up always works: Windows' DNS service does it, or the app itself at port 53 of this PC's name servers. So data can leave
 //!   inside a looked-up name.
 //! - Behind a proxy the app only connects to the proxy; the names it asks for there are not seen.
@@ -36,6 +38,7 @@
 //! What another process sends for the app isn't seen either: Windows' services (BITS downloads, network shares), virtual machines, WSL, a
 //! browser that already runs, and commands that `pcbash` runs for the agent, because the service starts those.
 
+mod heard;
 mod names;
 mod programs;
 mod wfp;
@@ -43,7 +46,7 @@ mod wfp;
 use crate::filter::{Connection, Entry, Filter, Res};
 use crate::resolver::{clean, look_up, Verdict};
 use crate::service::log::Drives;
-use names::{listed, Names};
+use names::Names;
 use programs::Family;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -73,6 +76,11 @@ pub struct App {
 }
 
 impl App {
+    /// Its list has a star: see "Names and addresses" above.
+    fn through_windows(&self) -> bool {
+        self.mode == Mode::AllowList && self.allow.iter().any(|x| x.starts_with("*."))
+    }
+
     pub(crate) fn owns(&self, path: &str) -> bool {
         path == self.program || path.strip_prefix(&self.program).is_some_and(|x| x.starts_with('\\'))
     }
@@ -191,8 +199,10 @@ struct State {
     lines: Vec<Line>,
     status: Status,
     drives: Drives,
-    seen_cache: Instant,
     seen_files: Instant,
+    listener: Option<heard::Listener>,
+    /// When it was last started, or tried.
+    listened: Option<Instant>,
 }
 
 /// The driver judges by process, from a program's first moment on; it has what is in `sent`.
@@ -230,8 +240,10 @@ impl Driver {
     }
 }
 
-/// Takes Siyaji's questions to the driver out of Windows, and the lists out of the driver if there is one.
+/// Takes Siyaji's questions to the driver out of Windows, and the lists out of the driver if there is one. Also ends the listening to names, which would go on after a
+/// crash.
 pub fn off() -> Res<()> {
+    heard::stop();
     if let Ok(f) = Filter::open() {
         let _ = f.set_network(&[]);
     }
@@ -244,7 +256,9 @@ fn entries(apps: &[App], servers: &BTreeSet<IpAddr>, allowed: impl Fn(&App) -> B
     for a in apps.iter().filter(|a| a.mode != Mode::Open) {
         let id = a.id as u16;
         all.push(if a.mode == Mode::AllowList { Entry::List(id) } else { Entry::Monitor(id) });
-        all.extend(servers.iter().map(|s| Entry::Address(id, *s, 53)));
+        if !a.through_windows() {
+            all.extend(servers.iter().map(|s| Entry::Address(id, *s, 53)));
+        }
         all.extend(allowed(a).into_iter().map(|x| Entry::Address(id, x, 0)));
     }
     all.sort();
@@ -291,13 +305,14 @@ impl Network {
             lines: vec![],
             status: Status::default(),
             drives: Drives::now(),
-            seen_cache: now,
             seen_files: now,
+            listener: None,
+            listened: None,
         };
         let shared = Arc::new(Shared { state: Mutex::new(state), stop: Mutex::new(false), wake: Condvar::new() });
         let mut n = Network { shared, threads: vec![] };
         n.set_rules(rules)?;
-        for (every, work) in [(LOOK, (|s| lock(s).step(false)) as fn(&Shared)), (SECOND, ask_names as fn(&Shared))] {
+        for (every, work) in [(LOOK, (|s| lock(s).step(false)) as fn(&Shared)), (LOOK, ask_heard as fn(&Shared)), (SECOND, ask_names as fn(&Shared))] {
             let s = n.shared.clone();
             n.threads.push(std::thread::spawn(move || loop {
                 let t = Instant::now();
@@ -348,7 +363,21 @@ impl Network {
 
     /// What came since the last time; the same connection again and again is one line.
     pub fn log(&self) -> Vec<Line> {
-        group(std::mem::take(&mut lock(&self.shared).lines))
+        let mut s = lock(&self.shared);
+        let lines = std::mem::take(&mut s.lines);
+        // a name is heard, and asked for, a moment after its connection: those lines wait for the next time, but not for long
+        let (now, old) = (s.start.elapsed().as_secs(), (programs::now_filetime() / 10_000) as i64 - 11_644_473_600_000 - 3000);
+        let young = |l: &Line| l.host.is_none() && l.time > old;
+        let mut waiting: BTreeSet<IpAddr> = lines.iter().filter(|l| young(l)).map(|l| l.address).collect();
+        waiting.retain(|a| s.names.host(a).is_none() && s.names.seek(a, now));
+        let (wait, mut lines): (Vec<Line>, Vec<Line>) = lines.into_iter().partition(|l| young(l) && waiting.contains(&l.address));
+        s.lines = wait;
+        for l in lines.iter_mut().filter(|l| l.host.is_none()) {
+            if let Some((host, end)) = s.names.host(&l.address) {
+                (l.host, l.leads_to) = (Some(host.clone()), end.clone());
+            }
+        }
+        group(lines)
     }
 
     /// Where the allowed names lead. A known tracker is refused; another company is "worth a look".
@@ -412,6 +441,20 @@ fn ask_names(shared: &Shared) {
     }
 }
 
+/// The third thread: names that were heard a moment ago and are needed now.
+fn ask_heard(shared: &Shared) {
+    let names = lock(shared).names.to_ask();
+    if names.is_empty() {
+        return;
+    }
+    let found = look_up_all(&names);
+    let mut s = lock(shared);
+    let now = s.start.elapsed().as_secs();
+    for (name, answer) in &found {
+        s.names.learn(name, answer, now);
+    }
+}
+
 fn own_files(apps: &[App]) -> BTreeMap<String, BTreeSet<u32>> {
     let mut own: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
     for a in apps.iter().filter(|a| a.mode != Mode::Open) {
@@ -450,7 +493,15 @@ impl State {
     }
 
     fn step(&mut self, must: bool) {
-        if !must && self.apps.iter().all(|a| a.mode == Mode::Open) {
+        let open = self.apps.iter().all(|a| a.mode == Mode::Open);
+        if open {
+            (self.listener, self.listened) = (None, None);
+        } else if self.listener.as_ref().is_none_or(|l| !l.runs()) && self.listened.is_none_or(|t| t.elapsed() > 10 * SECOND) {
+            self.listener = None; // the old one first: both have the same name
+            self.listener = heard::Listener::start().ok();
+            self.listened = Some(Instant::now());
+        }
+        if !must && open {
             return;
         }
         let now = self.start.elapsed().as_secs();
@@ -502,7 +553,8 @@ impl State {
         let mut new = BTreeMap::new();
         for (ids, programs) in wanted(files, &shared, &self.apps) {
             let allow = self.apps.iter().filter(|a| ids.contains(&a.id)).flat_map(|a| self.names.allowed(&a.allow, now)).collect();
-            new.insert(ids, Group { programs, allow, names: self.servers.clone() });
+            let names = if self.apps.iter().any(|a| ids.contains(&a.id) && a.through_windows()) { BTreeSet::new() } else { self.servers.clone() };
+            new.insert(ids, Group { programs, allow, names });
         }
         if let Err(e) = self.put(new) {
             self.status.problem = Some(e);
@@ -581,14 +633,9 @@ impl State {
                 mine.push((e.clone(), app, path, pid, 1));
             }
         }
-        // what the app has just looked up is in Windows' cache: allow it now, so the next try goes through, and name it in the log
+        // what the app has just looked up: `ask_heard` asks for it, so the next try goes through
         let entries: Vec<String> = self.apps.iter().filter(|a| a.mode != Mode::Open).flat_map(|a| a.allow.clone()).collect();
-        let stars = entries.iter().any(|e| e.starts_with("*."));
-        let unknown = mine.iter().any(|(e, ..)| self.names.host(&e.address).is_none());
-        if !mine.is_empty() || stars && self.seen_cache.elapsed() > SECOND / 2 {
-            self.seen_cache = Instant::now();
-            self.names.learn_from_windows(now, |n| unknown || entries.iter().any(|e| listed(e, n)));
-        }
+        self.names.heard(heard::take(), &entries, now);
         for (e, app, program, pid, times) in mine {
             let Some(a) = self.apps.iter().find(|a| a.id == app) else { continue };
             if e.refused_by.is_none() && self.names.allowed(&a.allow, now).contains(&e.address) {
@@ -705,6 +752,10 @@ mod tests {
         let (server, site): (IpAddr, IpAddr) = ("192.0.2.53".parse().unwrap(), "192.0.2.1".parse().unwrap());
         let e = entries(&[app(1, Mode::Open), app(2, Mode::AllowList), app(3, Mode::Monitor)], &BTreeSet::from([server]), |a| if a.id == 2 { BTreeSet::from([site]) } else { BTreeSet::new() });
         assert_eq!(e, [Entry::List(2), Entry::Monitor(3), Entry::Address(2, site, 0), Entry::Address(2, server, 53), Entry::Address(3, server, 53)]);
+        // with a star the app has to ask Windows, or its names are not heard; in monitor mode nothing is refused
+        let star = |id, mode| App { allow: vec!["a.example.com".into(), "*.example.com".into()], ..app(id, mode) };
+        let e = entries(&[star(2, Mode::AllowList), star(3, Mode::Monitor)], &BTreeSet::from([server]), |_| BTreeSet::new());
+        assert_eq!(e, [Entry::List(2), Entry::Monitor(3), Entry::Address(3, server, 53)]);
     }
 
     #[test]

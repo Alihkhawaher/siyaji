@@ -193,7 +193,7 @@ Not in the table: Windows' own lists, such as recent files, and Claude's own fol
 
 With that list Claude still opened its window. Signing in with that list was not tried; it may need hCaptcha.
 
-On 1 January at 22:57, 22:59 and 23:30 Claude 20.12914.0 looked up `s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)). The name
+At nearly every start, 19 times from 1 January 22:57 to 2 January 01:22, Claude 20.12914.0 looked up `s-cdn.anthropic.com` ([why that matters](#example-an-address-that-leads-somewhere-else)). The name
 still led to the same other address that night. The name server of our test network blocks it, so there was no connection to it.
 
 **This is not proof of spying.** The log shows what an app asked to open, not that it read or sent anything.
@@ -255,9 +255,11 @@ Each app was allowed its maker's addresses only, 2 January 2027. Both were signe
 | Refused, among others | Datadog, each time Claude Code started | Google, Cloudflare's and Sentry's error reports |
 | The agent runs `curl` for a site that isn't on the list | Siyaji refused it. Outside the fence, the same command got its answer | It got nothing, but Siyaji's log has no refusal. Probably Codex's own sandbox stopped it |
 
-**Write each name in full.** With `*.chatgpt.com`, 171 connections to OpenAI's own addresses were refused; with the full names, none of
-those we know as OpenAI's. Four other addresses were refused 51 times each, and we don't know whose they are. A star works only for names
-that Windows itself looks up, and ChatGPT looks them up by itself. The window of 0.1.3 doesn't say so yet.
+**A star in a name did not work in 0.1.3 on Windows 11.** With `*.chatgpt.com` and `*.openai.com` on the list, 339 connections to OpenAI's own addresses were refused.
+With full names it was 204, all to `chat.openai.com`, which we had left out of our list. Codex worked both times. There were two reasons: Siyaji read the names
+from a list that Windows 11 gives out empty, and ChatGPT asks the name server by itself as long as it may read the hosts file. Since 0.1.4 Siyaji hears the
+names from Windows' own tracing and checks each one itself, and an app with a star in its list has to ask Windows. The first try can still fail, because the app
+connects a moment after it gets the answer.
 
 ### Still to be tested
 

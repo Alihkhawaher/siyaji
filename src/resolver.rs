@@ -14,7 +14,7 @@ use crate::filter::{wide, Res};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ptr::null_mut;
 use windows_sys::Win32::NetworkManagement::Dns::{
-    DnsFree, DnsFreeRecordList, DnsQuery_W, DNS_QUERY_NO_WIRE_QUERY, DNS_QUERY_STANDARD, DNS_RECORDW, DNS_TYPE_A, DNS_TYPE_AAAA, DNS_TYPE_CNAME,
+    DnsFree, DnsFreeRecordList, DnsQuery_W, DNS_QUERY_STANDARD, DNS_RECORDW, DNS_TYPE_A, DNS_TYPE_AAAA, DNS_TYPE_CNAME,
 };
 
 /// What a name server said about a name.
@@ -140,11 +140,6 @@ fn follow(name: &str, steps: &[(String, String)]) -> Vec<String> {
 /// Asks Windows, so it is the same answer the app gets, from the same cache. Waits for the network, for some seconds at worst.
 pub fn look_up(name: &str) -> Res<Answer> {
     ask(name, DNS_QUERY_STANDARD)
-}
-
-/// Only what Windows already knows; asks nobody.
-pub fn look_up_cached(name: &str) -> Res<Answer> {
-    ask(name, DNS_QUERY_NO_WIRE_QUERY)
 }
 
 fn ask(name: &str, options: u32) -> Res<Answer> {
